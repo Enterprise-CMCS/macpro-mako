@@ -1,18 +1,18 @@
 import * as os from "libs/opensearch-lib";
-import { ErrorType, logError } from "libs/sink-lib";
 import { getDomainAndNamespace } from "libs/utils";
 import { opensearch } from "shared-types";
 import { isHiddenSmartReservation } from "shared-utils";
 import { z } from "zod";
 
 import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
-import { publishSmartIngestError } from "./publishSmartIngestError";
-
-const requiredString = z.string().trim().min(1);
-const isoDateTime = z
-  .string()
-  .trim()
-  .datetime({ offset: true, message: "must be a valid ISO-8601 datetime" });
+import {
+  getSearchHits,
+  getTimestampInMilliseconds,
+  isoDateTime,
+  latestIsoDate,
+  reportSmartValidationFailure as reportValidationFailure,
+  requiredString,
+} from "./smartEventHelpers";
 
 const smartRaiWithdrawalToggledSchema = z
   .object({
@@ -37,11 +37,6 @@ const smartRaiWithdrawalToggledSchema = z
 
 type SmartRaiWithdrawalToggledEvent = z.infer<typeof smartRaiWithdrawalToggledSchema>;
 
-interface SearchHit<TDocument> {
-  _id: string;
-  _source: TDocument;
-}
-
 interface PackageResolution {
   document: opensearch.main.Document;
   documentId: string;
@@ -50,58 +45,10 @@ interface PackageResolution {
 
 interface ToggleState {
   enabled?: boolean;
+  fromChangelog?: boolean;
   raiId?: string;
   timestamp: number;
 }
-
-const getSearchHits = <TDocument>(result: unknown): SearchHit<TDocument>[] => {
-  const hits = (result as { hits?: { hits?: unknown } } | undefined)?.hits?.hits;
-  return Array.isArray(hits) ? (hits as SearchHit<TDocument>[]) : [];
-};
-
-const getTimestampInMilliseconds = (value: unknown): number | undefined => {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value < 1e12 ? value * 1000 : value;
-  }
-
-  if (typeof value !== "string" || value.trim() === "") {
-    return undefined;
-  }
-
-  const numericValue = Number(value);
-  if (Number.isFinite(numericValue)) {
-    return numericValue < 1e12 ? numericValue * 1000 : numericValue;
-  }
-
-  const parsedValue = Date.parse(value);
-  return Number.isNaN(parsedValue) ? undefined : parsedValue;
-};
-
-const reportValidationFailure = async (
-  context: SmartOnemacEventContext,
-  error: Error | z.ZodError,
-): Promise<void> => {
-  const { event, topicPartition, kafkaKey, kafkaOffset, kafkaTimestamp } = context;
-  logError({
-    type: ErrorType.VALIDATION,
-    error,
-    metadata: {
-      topicPartition,
-      id: event.id,
-      operationType: event.operationType,
-    },
-  });
-  await publishSmartIngestError({
-    errorCode: "VALIDATION",
-    topicPartition,
-    kafkaKey: kafkaKey ?? event.id,
-    kafkaOffset,
-    kafkaTimestamp,
-    correlationId: event.correlationId,
-    error,
-    payload: event,
-  });
-};
 
 const resolvePackage = (
   context: SmartOnemacEventContext,
@@ -207,6 +154,7 @@ const getLatestToggleState = (
 
   const changelogState: ToggleState = {
     enabled: [...enabledValues][0],
+    fromChangelog: true,
     raiId: [...raiIds][0],
     timestamp: latestTimestamp,
   };
@@ -263,10 +211,27 @@ export const handleMspRaiWithdrawalToggled = async (
     return;
   }
   const event = parsedEvent.data;
-  const resolvedPackage = resolvePackage(context, event);
+  let resolvedPackage = resolvePackage(context, event);
   if (resolvedPackage instanceof Error) {
     await reportValidationFailure(context, resolvedPackage);
     return;
+  }
+
+  // Validate external-ID search results, then use the consistent GET snapshot
+  // for the current toggle state and its optimistic concurrency version.
+  const packageById = context.existence.mainById;
+  if (packageById?._source && packageById._id === resolvedPackage.documentId) {
+    resolvedPackage = resolvePackage(
+      {
+        ...context,
+        existence: { ...context.existence, mainBySpaWaiverId: undefined },
+      },
+      event,
+    );
+    if (resolvedPackage instanceof Error) {
+      await reportValidationFailure(context, resolvedPackage);
+      return;
+    }
   }
 
   const packageError = validateResolvedPackage(resolvedPackage, event);
@@ -283,9 +248,27 @@ export const handleMspRaiWithdrawalToggled = async (
     return;
   }
 
+  const alreadyApplied =
+    getTimestampInMilliseconds(resolvedPackage.document.raiWithdrawnToggleDate) === timestamp &&
+    resolvedPackage.document.raiId === event.raiId;
+  // A main write can succeed before its admin write fails. If a State action
+  // then resets the flag, its activity proves why the main value differs from
+  // this retry even while the original toggle activity is still missing.
+  const resetAfterPartialWrite =
+    alreadyApplied &&
+    !latestState?.fromChangelog &&
+    resolvedPackage.document.raiWithdrawEnabled === false &&
+    getSearchHits<opensearch.changelog.Document>(context.existence.changelogById).some(
+      ({ _source }) =>
+        (_source.event === "respond-to-rai" || _source.event === "withdraw-rai") &&
+        (getTimestampInMilliseconds(_source.timestamp) ?? -Infinity) > timestamp,
+    );
+
   if (latestState?.timestamp === timestamp) {
     const conflictsWithState =
-      latestState.enabled !== undefined && latestState.enabled !== event.raiWithdrawnToggle;
+      latestState.enabled !== undefined &&
+      latestState.enabled !== event.raiWithdrawnToggle &&
+      !resetAfterPartialWrite;
     const conflictsWithRai = latestState.raiId && latestState.raiId !== event.raiId;
     if (conflictsWithState || conflictsWithRai) {
       await reportValidationFailure(
@@ -304,31 +287,47 @@ export const handleMspRaiWithdrawalToggled = async (
       ? { correlationId: event.correlationId }
       : {}),
   };
-  if (!isStaleEvent) {
+  const { domain, index } = getDomainAndNamespace("main");
+  const documentId = resolvedPackage.documentId;
+  const updatePackage = (updates: Record<string, unknown>): Promise<void> => {
+    if (
+      packageById?._id === documentId &&
+      typeof packageById._seq_no === "number" &&
+      typeof packageById._primary_term === "number"
+    ) {
+      return os.updateItem(domain, index, documentId, updates, {
+        ifSeqNo: packageById._seq_no,
+        ifPrimaryTerm: packageById._primary_term,
+      });
+    }
+    return os.updateItem(domain, index, documentId, updates);
+  };
+  // A later OneMAC response/withdrawal resets the flag but retains this marker.
+  // Replaying the original toggle may repair its history, never undo that reset.
+  if (!isStaleEvent && !alreadyApplied) {
     const mainUpdates: Record<string, unknown> = {
       raiWithdrawEnabled: event.raiWithdrawnToggle,
       raiId: event.raiId,
       raiName: event.raiName,
       raiWithdrawnToggleDate: toggleDate,
-      makoChangedDate: toggleDate,
+      makoChangedDate: latestIsoDate(resolvedPackage.document.makoChangedDate, toggleDate),
       ...identityBackfill,
     };
-    const { domain, index } = getDomainAndNamespace("main");
-    await os.updateItem(domain, index, resolvedPackage.documentId, mainUpdates);
+    await updatePackage(mainUpdates);
   } else {
-    console.info(
-      JSON.stringify({
-        message: "Skipping stale SMART RAI withdrawal toggle state update",
-        packageId,
-        raiId: event.raiId,
-        eventTimestamp: timestamp,
-        latestTimestamp: latestState.timestamp,
-      }),
-    );
+    if (isStaleEvent)
+      console.info(
+        JSON.stringify({
+          message: "Skipping stale SMART RAI withdrawal toggle state update",
+          packageId,
+          raiId: event.raiId,
+          eventTimestamp: timestamp,
+          latestTimestamp: latestState.timestamp,
+        }),
+      );
 
     if (Object.keys(identityBackfill).length > 0) {
-      const { domain, index } = getDomainAndNamespace("main");
-      await os.updateItem(domain, index, resolvedPackage.documentId, identityBackfill);
+      await updatePackage(identityBackfill);
     }
   }
 
