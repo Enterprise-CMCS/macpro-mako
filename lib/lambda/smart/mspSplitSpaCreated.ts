@@ -101,35 +101,23 @@ const getSplitChangeReason = (
   return `This package was added to OneMAC from SMART. Package was split from SPA ${originalSpaId}${actorText}. Reason: ${splitReason}`;
 };
 
-const hasConflictingCorrelationId = (
-  document: opensearch.main.Document,
-  event: SmartSplitSpaCreatedEvent,
-): boolean => {
-  const storedCorrelationId = document.correlationId?.trim();
-  // Assignment and other later events can refresh correlationId. It identifies
-  // this split only while the stored operation still describes the split.
-  return Boolean(
-    document.operationType === event.operationType &&
-      storedCorrelationId &&
-      event.correlationId &&
-      storedCorrelationId !== event.correlationId,
-  );
-};
-
+// Assignment and other updates can replace operationType and correlationId,
+// including stale events that only refresh identity metadata. Recognize a
+// completed split by its stable parent/child identifiers instead.
 const isMatchingCompletedSplit = (
   document: opensearch.main.Document,
   event: SmartSplitSpaCreatedEvent,
 ): boolean =>
   document.origin === "SMART" &&
   document.smartRecordType === SMART_RECORD_TYPE.PACKAGE &&
+  document.deleted !== true &&
   document.authority === event.authority &&
   document.id.toUpperCase() === event.splitSpaId.toUpperCase() &&
   document.splitSpaId?.toUpperCase() === event.splitSpaId.toUpperCase() &&
   document.spaWaiverId === event.splitSpaWaiverId &&
   document.splitSpaWaiverId === event.splitSpaWaiverId &&
   document.originalSpaId?.toUpperCase() === event.originalSpaId.toUpperCase() &&
-  document.originalSpaWaiverId === event.originalSpaWaiverId &&
-  !hasConflictingCorrelationId(document, event);
+  document.originalSpaWaiverId === event.originalSpaWaiverId;
 
 const findParentPackage = async (
   event: SmartSplitSpaCreatedEvent,
