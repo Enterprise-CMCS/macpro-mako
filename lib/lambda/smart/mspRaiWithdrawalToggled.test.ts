@@ -48,8 +48,12 @@ const packageDocument = {
   deleted: false,
 } as opensearch.main.Document;
 
+interface PackageOverrides extends Omit<Partial<opensearch.main.Document>, "raiReceivedDate"> {
+  raiReceivedDate?: string | null;
+}
+
 const basePackageById = (
-  overrides: Partial<opensearch.main.Document> = {},
+  overrides: PackageOverrides = {},
 ): Awaited<ReturnType<typeof os.getItem>> =>
   ({
     found: true,
@@ -59,7 +63,7 @@ const basePackageById = (
 
 const emptySearch = { hits: { hits: [] } };
 const basePackageSearch = (
-  overrides: Partial<opensearch.main.Document> = {},
+  overrides: PackageOverrides = {},
 ): Awaited<ReturnType<typeof os.search>> =>
   ({
     hits: {
@@ -77,9 +81,9 @@ const publishSmartIngestErrorSpy = vi
 
 const testToggleAuthority = (authority: "Medicaid SPA" | "CHIP SPA") => {
   const event = { ...baseEvent, authority };
-  const packageById = (overrides: Partial<opensearch.main.Document> = {}) =>
+  const packageById = (overrides: PackageOverrides = {}) =>
     basePackageById({ authority, ...overrides });
-  const packageSearch = (overrides: Partial<opensearch.main.Document> = {}) =>
+  const packageSearch = (overrides: PackageOverrides = {}) =>
     basePackageSearch({ authority, ...overrides });
   const createContext = (
     overrides: Partial<SmartOnemacEventContext> = {},
@@ -356,6 +360,167 @@ const testToggleAuthority = (authority: "Medicaid SPA" | "CHIP SPA") => {
 
     expect(updateItemSpy).not.toHaveBeenCalled();
     expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each(["respond-to-rai", "withdraw-rai"])(
+    "does not apply a first-delivered enable from before a newer OneMAC %s",
+    async (stateAction) => {
+      const previousToggleDate = new Date(TOGGLE_TIMESTAMP - 3600000).toISOString();
+      const actionTimestamp = TOGGLE_TIMESTAMP + 3600000;
+      const reset: PackageOverrides = {
+        raiWithdrawEnabled: false,
+        raiId: RAI_ID,
+        raiWithdrawnToggleDate: previousToggleDate,
+        raiReceivedDate:
+          stateAction === "respond-to-rai" ? new Date(actionTimestamp).toISOString() : null,
+      };
+      await handleMspRaiWithdrawalToggled(
+        createContext({
+          existence: {
+            mainById: packageById(reset),
+            mainBySpaWaiverId: packageSearch(reset),
+            changelogById: {
+              hits: {
+                hits: [
+                  {
+                    _id: "old-toggle",
+                    _source: {
+                      event: "toggle-withdraw-rai",
+                      timestamp: Date.parse(previousToggleDate),
+                      raiId: RAI_ID,
+                      raiWithdrawEnabled: true,
+                    },
+                  },
+                  {
+                    _id: "newer-state-action",
+                    _source: { event: stateAction, timestamp: actionTimestamp },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      );
+
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+      expect(bulkUpdateDataSpy.mock.calls[0][2][0]).toMatchObject({
+        timestamp: TOGGLE_TIMESTAMP,
+        raiWithdrawEnabled: true,
+        isAdminChange: true,
+      });
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["raiReceivedDate", "raiWithdrawnDate"] as const)(
+    "uses the current %s timestamp when the response history is unavailable",
+    async (field) => {
+      const newer: PackageOverrides = {
+        raiReceivedDate: null,
+        raiWithdrawnDate: null,
+        raiWithdrawnToggleDate: undefined,
+        [field]: new Date(TOGGLE_TIMESTAMP + 3600000).toISOString(),
+      };
+      await handleMspRaiWithdrawalToggled(
+        createContext({
+          existence: {
+            mainById: packageById(newer),
+            mainBySpaWaiverId: packageSearch(newer),
+            changelogById: emptySearch,
+          },
+        }),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not infer event ordering from a date-only response value", async () => {
+    const state: PackageOverrides = { raiReceivedDate: "2026-08-18" };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "test-main",
+      PACKAGE_ID,
+      expect.objectContaining({ raiWithdrawEnabled: true }),
+    );
+  });
+
+  it("uses the current withdrawal request when its activity has not reached search", async () => {
+    const withdrawn: PackageOverrides = {
+      seatoolStatus: SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED,
+      locked: true,
+      raiReceivedDate: null,
+      raiWithdrawnDate: null,
+      makoChangedDate: new Date(TOGGLE_TIMESTAMP + 3600000).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(withdrawn),
+          mainBySpaWaiverId: packageSearch(withdrawn),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("accepts a same-second enable when SMART's timestamp has no subsecond precision", async () => {
+    const state: PackageOverrides = {
+      raiReceivedDate: new Date(TOGGLE_TIMESTAMP + 500).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "test-main",
+      PACKAGE_ID,
+      expect.objectContaining({ raiWithdrawEnabled: true }),
+    );
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("orders an enable with a precise timestamp against a newer same-second response", async () => {
+    const preciseEvent = {
+      ...event,
+      raiWithdrawnToggleDate: new Date(TOGGLE_TIMESTAMP + 100).toISOString(),
+    };
+    const state: PackageOverrides = {
+      raiReceivedDate: new Date(TOGGLE_TIMESTAMP + 200).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        event: preciseEvent,
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
 
   it("uses the current GET state when the external-ID search is stale", async () => {

@@ -1,6 +1,6 @@
 import * as os from "libs/opensearch-lib";
 import { getDomainAndNamespace } from "libs/utils";
-import { opensearch } from "shared-types";
+import { opensearch, SEATOOL_STATUS } from "shared-types";
 import { isHiddenSmartReservation } from "shared-utils";
 import { z } from "zod";
 
@@ -172,6 +172,33 @@ const getLatestToggleState = (
   return mainState;
 };
 
+const getLatestRaiStateActionTimestamp = (
+  context: SmartOnemacEventContext,
+  document: opensearch.main.Document,
+): number | undefined => {
+  const timestamps: number[] = [];
+  const mainActionDates: unknown[] = [document.raiReceivedDate, document.raiWithdrawnDate];
+  // A withdrawal request clears the response date. Its OneMAC activity time
+  // remains available on the GET even before that activity is search-visible.
+  if (document.seatoolStatus === SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED) {
+    mainActionDates.push(document.makoChangedDate);
+  }
+  for (const value of mainActionDates) {
+    // A legacy calendar date cannot establish when a State action happened.
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) continue;
+    const timestamp = getTimestampInMilliseconds(value);
+    if (timestamp !== undefined) timestamps.push(timestamp);
+  }
+  for (const { _source } of getSearchHits<opensearch.changelog.Document>(
+    context.existence.changelogById,
+  )) {
+    if (_source.event !== "respond-to-rai" && _source.event !== "withdraw-rai") continue;
+    const timestamp = getTimestampInMilliseconds(_source.timestamp);
+    if (timestamp !== undefined) timestamps.push(timestamp);
+  }
+  return timestamps.length > 0 ? Math.max(...timestamps) : undefined;
+};
+
 const persistToggleActivity = async (
   event: SmartRaiWithdrawalToggledEvent,
   packageId: string,
@@ -280,7 +307,18 @@ export const handleMspRaiWithdrawalToggled = async (
   }
 
   const packageId = event.id.toUpperCase();
-  const isStaleEvent = latestState !== undefined && latestState.timestamp > timestamp;
+  const latestStateActionTimestamp = getLatestRaiStateActionTimestamp(
+    context,
+    resolvedPackage.document,
+  );
+  // SMART commonly emits whole-second timestamps. Preserve same-second flows
+  // when their order cannot be established; use milliseconds when supplied.
+  const toggleTimestampUpperBound = timestamp % 1000 === 0 ? timestamp + 999 : timestamp;
+  const supersededByStateAction =
+    latestStateActionTimestamp !== undefined &&
+    latestStateActionTimestamp > toggleTimestampUpperBound;
+  const isStaleEvent =
+    (latestState !== undefined && latestState.timestamp > timestamp) || supersededByStateAction;
   const identityBackfill = {
     ...(resolvedPackage.shouldBackfillSpaWaiverId ? { spaWaiverId: event.spaWaiverId } : {}),
     ...(!resolvedPackage.document.correlationId && event.correlationId
@@ -322,7 +360,11 @@ export const handleMspRaiWithdrawalToggled = async (
           packageId,
           raiId: event.raiId,
           eventTimestamp: timestamp,
-          latestTimestamp: latestState.timestamp,
+          latestTimestamp: Math.max(
+            latestState?.timestamp ?? timestamp,
+            latestStateActionTimestamp ?? timestamp,
+          ),
+          supersededByStateAction,
         }),
       );
 
