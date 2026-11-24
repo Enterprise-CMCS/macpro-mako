@@ -590,6 +590,13 @@ describe("SMART operation dispatch", () => {
         spaWaiverId: originalSpaWaiverId,
         deleted: false,
       };
+      getItemSpy.mockImplementation(async (_domain, _index, id) =>
+        id === originalSpaId
+          ? ({ found: true, _id: originalSpaId, _source: parentDocument } as Awaited<
+              ReturnType<typeof os.getItem>
+            >)
+          : undefined,
+      );
       searchSpy.mockImplementation(async (_domain, index, query) => {
         const serializedQuery = JSON.stringify(query);
         if (String(index).endsWith("main") && serializedQuery.includes(originalSpaWaiverId)) {
