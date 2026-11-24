@@ -107,7 +107,11 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
       };
       searchSpy.mockReset().mockImplementation(async () => parentResult());
       createSpy.mockReset().mockResolvedValue({ created: true });
-      getSpy.mockReset().mockResolvedValue(undefined);
+      getSpy
+        .mockReset()
+        .mockImplementation(async (_domain, _index, id) =>
+          id === ORIGINAL_ID ? item(parent) : undefined,
+        );
       updateSpy.mockReset().mockResolvedValue(undefined);
       bulkSpy.mockReset().mockResolvedValue(undefined);
       historySpy
@@ -183,6 +187,68 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
       );
     });
 
+    it("clones current parent values when the external-ID search has an older snapshot", async () => {
+      const staleParent = {
+        ...parent,
+        seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+        stateStatus: "Submitted",
+        cmsStatus: "Submitted - Intake Needed",
+        subject: "Old subject",
+        leadAnalystName: "Old CPOC",
+      };
+      searchSpy.mockResolvedValueOnce({
+        hits: { hits: [{ _id: ORIGINAL_ID, _source: staleParent }] },
+      });
+
+      await handleMspSplitSpaCreated(context());
+
+      expect(getSpy).toHaveBeenCalledWith(expect.anything(), "test-main", ORIGINAL_ID);
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        "test-main",
+        expect.objectContaining({
+          stateStatus: "Under Review",
+          cmsStatus: "Pending",
+          subject: parent.subject,
+          leadAnalystName: parent.leadAnalystName,
+          submissionDate: parent.submissionDate,
+        }),
+      );
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { deleted: true },
+      { authority: authority === "CHIP SPA" ? "Medicaid SPA" : "CHIP SPA" },
+      { spaWaiverId: "different-external-id" },
+    ])(
+      "rejects a current parent that no longer matches the search snapshot: %j",
+      async (overrides) => {
+        getSpy.mockResolvedValueOnce(item({ ...parent, ...overrides }));
+        await handleMspSplitSpaCreated(context());
+        expect(errorSpy).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "VALIDATION" }));
+        expect(createSpy).not.toHaveBeenCalled();
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(bulkSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it("does not clone a search result when the parent GET is missing", async () => {
+      getSpy.mockResolvedValueOnce(undefined);
+      await handleMspSplitSpaCreated(context());
+      expect(errorSpy).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "VALIDATION" }));
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(bulkSpy).not.toHaveBeenCalled();
+    });
+
+    it("retries a failed current-parent read without cloning the search snapshot", async () => {
+      getSpy.mockRejectedValueOnce(new Error("parent GET unavailable"));
+      await expect(handleMspSplitSpaCreated(context())).rejects.toThrow("parent GET unavailable");
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(createSpy).not.toHaveBeenCalled();
+      expect(bulkSpy).not.toHaveBeenCalled();
+    });
+
     it("keeps parent event versions separate from the child's freshness checks", async () => {
       Object.assign(parent, {
         smartStatusChangedAt: "2026-11-24T18:00:00.000Z",
@@ -208,9 +274,15 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
 
       await handleMspSplitSpaCreated(context());
 
-      expect(updateSpy).toHaveBeenCalledWith(expect.anything(), "test-main", ORIGINAL_ID, {
-        spaWaiverId: ORIGINAL_EXTERNAL_ID,
-      });
+      expect(updateSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        "test-main",
+        ORIGINAL_ID,
+        {
+          spaWaiverId: ORIGINAL_EXTERNAL_ID,
+        },
+        { ifSeqNo: 4, ifPrimaryTerm: 1 },
+      );
       expect(createSpy).toHaveBeenCalledOnce();
       expect(errorSpy).not.toHaveBeenCalled();
     });
@@ -316,13 +388,15 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
 
     it("uses a reservation that wins the create race and retains its newer child data", async () => {
       createSpy.mockResolvedValueOnce({ created: false, reason: "version_conflict" });
-      getSpy.mockResolvedValueOnce(
-        reservation({
-          smartAssignmentChangedAt: "2026-11-23T18:01:00.000Z",
-          leadAnalystName: "Child CPOC",
-          reviewTeam: [{ name: "Child SRT", email: "child@example.com" }],
-          changedDate: "2026-11-23T18:01:00.000Z",
-        }),
+      getSpy.mockImplementation(async (_domain, _index, id) =>
+        id === ORIGINAL_ID
+          ? item(parent)
+          : reservation({
+              smartAssignmentChangedAt: "2026-11-23T18:01:00.000Z",
+              leadAnalystName: "Child CPOC",
+              reviewTeam: [{ name: "Child SRT", email: "child@example.com" }],
+              changedDate: "2026-11-23T18:01:00.000Z",
+            }),
       );
       await handleMspSplitSpaCreated(context());
       expect(updateSpy).toHaveBeenCalledWith(
@@ -341,7 +415,9 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
 
     it("rejects a different authority that wins the child create race", async () => {
       createSpy.mockResolvedValueOnce({ created: false, reason: "version_conflict" });
-      getSpy.mockResolvedValueOnce(reservation({ authority: "1915(b)" }));
+      getSpy.mockImplementation(async (_domain, _index, id) =>
+        id === ORIGINAL_ID ? item(parent) : reservation({ authority: "1915(b)" }),
+      );
       await handleMspSplitSpaCreated(context());
       expect(errorSpy).toHaveBeenCalledWith(expect.objectContaining({ errorCode: "VALIDATION" }));
       expect(updateSpy).not.toHaveBeenCalled();

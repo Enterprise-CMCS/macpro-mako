@@ -142,7 +142,13 @@ describe("handleMspSplitSpaCreated", () => {
     process.env.indexNamespace = "test-";
     searchSpy.mockResolvedValue(parentSearchResult);
     createItemSpy.mockResolvedValue({ created: true });
-    getItemSpy.mockResolvedValue(undefined);
+    getItemSpy.mockImplementation(async (_domain, _index, id) =>
+      id === ORIGINAL_ID
+        ? ({ found: true, _id: ORIGINAL_ID, _source: parentDocument } as Awaited<
+            ReturnType<typeof os.getItem>
+          >)
+        : undefined,
+    );
     updateItemSpy.mockResolvedValue(undefined);
     bulkUpdateDataSpy.mockResolvedValue(undefined);
     getPackageChangelogSpy.mockResolvedValue(parentChangelog);
@@ -411,7 +417,13 @@ describe("handleMspSplitSpaCreated", () => {
 
   it("accepts a matching completed split that wins a create race", async () => {
     createItemSpy.mockResolvedValueOnce({ created: false, reason: "version_conflict" });
-    getItemSpy.mockResolvedValueOnce(completedSplitDocument());
+    getItemSpy.mockImplementation(async (_domain, _index, id) =>
+      id === ORIGINAL_ID
+        ? ({ found: true, _id: ORIGINAL_ID, _source: parentDocument } as Awaited<
+            ReturnType<typeof os.getItem>
+          >)
+        : completedSplitDocument(),
+    );
 
     await handleMspSplitSpaCreated(createContext());
 
@@ -466,6 +478,7 @@ describe("handleMspSplitSpaCreated", () => {
 
   it("publishes validation when neither parent identifier resolves", async () => {
     searchSpy.mockResolvedValueOnce(emptySearch);
+    getItemSpy.mockResolvedValueOnce(undefined);
 
     await handleMspSplitSpaCreated(createContext());
 

@@ -75,6 +75,8 @@ export type SmartSplitSpaCreatedEvent = z.infer<typeof smartSplitSpaCreatedSchem
 
 interface ParentPackage extends SearchHit<opensearch.main.Document> {
   found: true;
+  _seq_no?: number;
+  _primary_term?: number;
 }
 
 interface ParentPackageResolution {
@@ -152,21 +154,12 @@ const findParentPackage = async (
     (hit) => (hit._source.id ?? hit._id).toUpperCase() === originalSpaId,
   );
 
-  if (hits.length > 0) {
-    if (hits.length !== 1 || matchingHits.length !== 1) {
-      return undefined;
-    }
-
-    const [parent] = matchingHits;
-    return {
-      parent: {
-        ...parent,
-        found: true,
-      },
-      shouldBackfillSpaWaiverId: false,
-    };
+  if (hits.length > 0 && (hits.length !== 1 || matchingHits.length !== 1)) {
+    return undefined;
   }
 
+  // Search validates the external-ID association, but may lag a recent parent
+  // update. Always clone the current GET snapshot and revalidate its identity.
   const parentById = await os.getItem(domain, index, originalSpaId);
   if (!parentById?._source) {
     return undefined;
@@ -523,9 +516,16 @@ export const handleMspSplitSpaCreated = async (context: SmartOnemacEventContext)
   const { parent, shouldBackfillSpaWaiverId } = parentResolution;
   if (shouldBackfillSpaWaiverId) {
     const { domain, index } = getDomainAndNamespace("main");
-    await os.updateItem(domain, index, event.originalSpaId.toUpperCase(), {
-      spaWaiverId: event.originalSpaWaiverId,
-    });
+    const updates = { spaWaiverId: event.originalSpaWaiverId };
+    const version =
+      typeof parent._seq_no === "number" && typeof parent._primary_term === "number"
+        ? { ifSeqNo: parent._seq_no, ifPrimaryTerm: parent._primary_term }
+        : undefined;
+    if (version) {
+      await os.updateItem(domain, index, event.originalSpaId.toUpperCase(), updates, version);
+    } else {
+      await os.updateItem(domain, index, event.originalSpaId.toUpperCase(), updates);
+    }
   }
 
   const persistenceError = await persistSplitPackage(context, event, parent);
