@@ -34,6 +34,7 @@ describe("mapSmartStatusToSeatoolStatus", () => {
 describe("CHIP SMART status crosswalk", () => {
   it.each([
     ["Intake Needed", "Submitted", "Submitted - Intake Needed", false],
+    ["Pending", "Under Review", "Pending", undefined],
     ["Pending - First Clock", "Under Review", "Pending", false],
     ["Pending RAI", "RAI Issued", "Pending - RAI", false],
     ["Pending - Second Clock", "Under Review", "Pending", true],
@@ -62,6 +63,7 @@ describe("CHIP SMART status crosswalk", () => {
   it("keeps the additional CHIP spellings out of the Medicaid contract", () => {
     for (const status of CHIP_SMART_STATUS_VALUES.filter(
       (value) =>
+        value === "Pending" ||
         value === "Pending - Disapproval" ||
         value === "Pending - Approval" ||
         value === "Pending - Concurrence",

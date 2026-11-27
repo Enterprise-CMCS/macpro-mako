@@ -17,6 +17,7 @@ export type SmartStatus = (typeof SMART_STATUS_VALUES)[number];
 
 export const CHIP_SMART_STATUS_VALUES = [
   ...SMART_STATUS_VALUES,
+  "Pending",
   "Pending - Concurrence",
   "Pending - Approval",
   "Pending - Disapproval",
@@ -34,6 +35,8 @@ export interface SmartStatusMapping {
 // its lifecycle can be reviewed independently of Medicaid's display names.
 const CHIP_STATUS_CROSSWALK: Record<ChipSmartStatus, SmartStatusMapping> = {
   "Intake Needed": { seatoolStatus: SEATOOL_STATUS.SUBMITTED, secondClock: false },
+  // CHIP's generic Pending uses existing RAI dates to determine the clock.
+  Pending: { seatoolStatus: SEATOOL_STATUS.PENDING },
   "Pending - First Clock": { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: false },
   "Pending RAI": { seatoolStatus: SEATOOL_STATUS.PENDING_RAI, secondClock: false },
   "Pending - Second Clock": { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: true },
