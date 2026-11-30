@@ -255,6 +255,11 @@ describe("handleChipSpaPackageDetailsUpdated", () => {
       PACKAGE_ID,
       {
         smartPackageDetailsChangedAt: STATUS_CHANGED_AT,
+        smartPackageDetailFieldChangedAt: {
+          subject: STATUS_CHANGED_AT,
+          description: STATUS_CHANGED_AT,
+          typeSelections: STATUS_CHANGED_AT,
+        },
         operationType: "MSP_ADMINISTRATIVE_FIELD_UPDATED",
         correlationId: event.correlationId,
       },
@@ -276,6 +281,38 @@ describe("handleChipSpaPackageDetailsUpdated", () => {
 
     expect(updateItemSpy).not.toHaveBeenCalled();
     expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses the current GET to preserve newer status details while applying an administrative date correction", async () => {
+    const newerTimestamp = "2026-11-05T18:00:00.000Z";
+    const current = packageById({
+      subject: "Newer status subject",
+      description: "Newer status description",
+      smartPackageDetailFieldChangedAt: {
+        subject: newerTimestamp,
+        description: newerTimestamp,
+        typeSelections: newerTimestamp,
+      },
+    });
+    current!._seq_no = 12;
+    current!._primary_term = 3;
+    await handleChipSpaPackageDetailsUpdated(
+      createContext({
+        existence: {
+          mainById: current,
+          mainBySpaWaiverId: packageSearch(),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+
+    const updates = updateItemSpy.mock.calls[0][3];
+    for (const field of ["subject", "description", "types", "subTypes"]) {
+      expect(updates).not.toHaveProperty(field);
+    }
+    expect(updates.submissionDate).toBe("2026-11-05T05:00:00.000Z");
+    expect(updateItemSpy.mock.calls[0][4]).toEqual({ ifSeqNo: 12, ifPrimaryTerm: 3 });
     expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
 
