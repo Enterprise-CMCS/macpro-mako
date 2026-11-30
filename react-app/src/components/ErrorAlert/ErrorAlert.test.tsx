@@ -43,7 +43,7 @@ describe("ErrorAlert", () => {
                 },
               },
             },
-          } as ReactQueryApiError
+          } as unknown as ReactQueryApiError
         }
       />,
     );
