@@ -185,6 +185,7 @@ describe.each(STAGE_FIXTURES)("Data SMART events infrastructure for $stage", ({ 
     };
 
     expect(mappingProperties.StartingPosition).toBe("LATEST");
+    expect(mappingProperties.MaximumRetryAttempts).toBe(5);
     expect(consumerGroupConfig?.ConsumerGroupId).toMatch(/[Ss][Mm][Aa][Rr][Tt]/);
     expect(JSON.stringify(mappingProperties.FunctionName)).toContain(smartLambdaLogicalId);
   });

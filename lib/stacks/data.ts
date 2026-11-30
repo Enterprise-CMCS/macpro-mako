@@ -587,6 +587,7 @@ export class Data extends cdk.NestedStack {
     new CfnEventSourceMapping(this, "SinkSmartTriggerOnemacEvents", {
       batchSize: 1,
       enabled: true,
+      maximumRetryAttempts: 5,
       selfManagedEventSource: {
         endpoints: {
           kafkaBootstrapServers: brokerString.split(","),
