@@ -122,15 +122,8 @@ export async function loginDeployedStateSubmitter(page: Page, stage: string): Pr
 
   // Cognito Hosted UI exposes placeholders as accessible names ("name@host.com" /
   // "Password"), not associated <label> elements — getByLabel never resolves.
-  const emailField = page
-    .getByRole("textbox", { name: /name@host\.com|email|username/i })
-    .or(page.locator('input[name="username"], input[type="email"]'));
-  const passwordField = page
-    .getByRole("textbox", { name: /^password$/i })
-    .or(page.locator('input[name="password"], input[type="password"]'));
-
-  await emailField.first().fill(email);
-  await passwordField.first().fill(password);
+  await page.getByRole("textbox", { name: /name@host\.com|email|username/i }).fill(email);
+  await page.getByRole("textbox", { name: /^password$/i }).fill(password);
   await page.getByRole("button", { name: /sign in|submit|continue/i }).click();
   await page.getByRole("heading", { name: "Dashboard", level: 1 }).waitFor({ timeout: 120_000 });
 }
