@@ -36,7 +36,7 @@ export const CHECK_AUTHORITY: DrawerFilterableGroup = {
 
 export const CHECK_REQUEST_TYPE: DrawerFilterableGroup = {
   label: "Request Type",
-  field: "hardshipKind.keyword",
+  field: "hardshipKind",
   component: "multiCheck",
   prefix: "must",
   type: "terms",

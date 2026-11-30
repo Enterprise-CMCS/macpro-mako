@@ -54,7 +54,7 @@ const getColumns = ({ user, isCms }: OneMacUser): OsTableColumn[] => {
       cell: (data) => formatSpaGridAuthority(data.authority),
     },
     {
-      field: "hardshipKind.keyword",
+      field: "hardshipKind",
       label: "Request Type",
       transform: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),
       cell: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),

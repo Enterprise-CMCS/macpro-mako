@@ -201,9 +201,9 @@ export const useOsAggregate = () => {
             size: 10,
           },
           {
-            field: "hardshipKind.keyword",
+            field: "hardshipKind",
             type: "terms",
-            name: "hardshipKind.keyword",
+            name: "hardshipKind",
             size: 10,
           },
           {

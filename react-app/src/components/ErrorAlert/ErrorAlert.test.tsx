@@ -26,4 +26,29 @@ describe("ErrorAlert", () => {
     expect(screen.queryByText("Error")).toBeInTheDocument();
     expect(screen.queryByText("test error message")).toBeInTheDocument();
   });
+
+  it("falls back when message is an OpenSearch error object", () => {
+    render(
+      <ErrorAlert
+        error={
+          {
+            response: {
+              data: {
+                message: {
+                  error: {
+                    type: "search_phase_execution_exception",
+                    reason: "all shards failed",
+                  },
+                  status: 400,
+                },
+              },
+            },
+          } as ReactQueryApiError
+        }
+      />,
+    );
+
+    expect(screen.queryByText("Error")).toBeInTheDocument();
+    expect(screen.queryByText("An error has occurred")).toBeInTheDocument();
+  });
 });
