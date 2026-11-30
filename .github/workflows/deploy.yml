@@ -264,7 +264,8 @@ jobs:
           echo "Kibana URL: ${{ needs.deploy.outputs.kibana-url }}"
 
   e2e:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, and Playwright 1.60 cannot install Chromium there.
+    runs-on: ubuntu-24.04
     # Keep non-blocking until main has 10 consecutive green deployed runs (see test/README.md).
     continue-on-error: true
     needs:
