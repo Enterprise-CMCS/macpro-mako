@@ -61,6 +61,13 @@ describe("handler", () => {
         smartAdministrativeChangedAt: { type: "date" },
         smartAdministrativePreviousId: { type: "keyword" },
         smartPackageDetailsChangedAt: { type: "date" },
+        smartPackageDetailFieldChangedAt: {
+          properties: {
+            subject: { type: "date" },
+            description: { type: "date" },
+            typeSelections: { type: "date" },
+          },
+        },
         smartPackageDetailsPreviousId: { type: "keyword" },
         smartAssignmentChangedAt: { type: "date" },
         smartCpocContactId: { type: "keyword" },

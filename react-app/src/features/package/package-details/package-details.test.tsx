@@ -200,6 +200,28 @@ describe("package details", () => {
     );
   });
 
+  it("shows SMART CHIP Subject, Type, and Subtype to CMS reviewers", async () => {
+    setMockUsername(TEST_REVIEWER_USERNAME);
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      authority: "CHIP SPA",
+      actionType: undefined,
+      subject: "SMART CHIP subject",
+      types: [{ SPA_TYPE_ID: 123, SPA_TYPE_NAME: "CHIP Eligibility" }],
+      subTypes: [{ TYPE_ID: 456, TYPE_NAME: "MAGI" }],
+    });
+
+    for (const [label, value] of [
+      ["Subject", "SMART CHIP subject"],
+      ["Type", "CHIP Eligibility"],
+      ["Subtype", "MAGI"],
+    ]) {
+      const field = screen.getByText(label).closest("dl");
+      expect(field).not.toBeNull();
+      expect(within(field!).getByText(value)).toBeInTheDocument();
+    }
+  });
+
   it("shows Proposed Effective Date from draft data for draft packages", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 

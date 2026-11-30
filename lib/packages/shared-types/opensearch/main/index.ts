@@ -113,6 +113,11 @@ export type Document = AppkDocument &
     smartAdministrativeChangedAt?: string | number;
     smartAdministrativePreviousId?: string;
     smartPackageDetailsChangedAt?: string | number;
+    smartPackageDetailFieldChangedAt?: {
+      subject?: string | number;
+      description?: string | number;
+      typeSelections?: string | number;
+    };
     smartPackageDetailsPreviousId?: string;
     smartAssignmentChangedAt?: string | number;
     smartCpocContactId?: string | null;
