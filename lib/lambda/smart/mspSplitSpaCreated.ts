@@ -79,33 +79,36 @@ interface SplitPackageDocument extends Record<string, unknown> {
   id: string;
 }
 
-const getSplitChangeMade = (splitSpaId: string, originalSpaId: string): string =>
-  `Created split SPA ${splitSpaId} from ${originalSpaId}`;
+const getSplitChangeMade = (splitSpaId: string): string =>
+  `${splitSpaId} was manually added to OneMAC.`;
 
-const hasConflictingCorrelationId = (
-  document: opensearch.main.Document,
-  event: SmartSplitSpaCreatedEvent,
-): boolean => {
-  const storedCorrelationId = document.correlationId?.trim();
-  return Boolean(
-    storedCorrelationId && event.correlationId && storedCorrelationId !== event.correlationId,
-  );
+const getSplitChangeReason = (
+  originalSpaId: string,
+  splitReason: string,
+  createdByName: string | null | undefined,
+): string => {
+  const actor = createdByName?.trim();
+  const actorText = actor ? ` by ${actor}` : "";
+  return `This package was added to OneMAC from SMART. Package was split from SPA ${originalSpaId}${actorText}. Reason: ${splitReason}`;
 };
 
+// Assignment and other updates can replace operationType and correlationId,
+// including stale events that only refresh identity metadata. Recognize a
+// completed split by its stable parent/child identifiers instead.
 const isMatchingCompletedSplit = (
   document: opensearch.main.Document,
   event: SmartSplitSpaCreatedEvent,
 ): boolean =>
   document.origin === "SMART" &&
   document.smartRecordType === SMART_RECORD_TYPE.PACKAGE &&
+  document.deleted !== true &&
+  document.authority === event.authority &&
   document.id.toUpperCase() === event.splitSpaId.toUpperCase() &&
   document.splitSpaId?.toUpperCase() === event.splitSpaId.toUpperCase() &&
   document.spaWaiverId === event.splitSpaWaiverId &&
   document.splitSpaWaiverId === event.splitSpaWaiverId &&
   document.originalSpaId?.toUpperCase() === event.originalSpaId.toUpperCase() &&
-  document.originalSpaWaiverId === event.originalSpaWaiverId &&
-  document.operationType === event.operationType &&
-  !hasConflictingCorrelationId(document, event);
+  document.originalSpaWaiverId === event.originalSpaWaiverId;
 
 const getSearchHits = <TDocument>(result: unknown): SearchHit<TDocument>[] => {
   const hits = (result as { hits?: { hits?: unknown } } | undefined)?.hits?.hits;
@@ -225,7 +228,8 @@ const buildSplitPackage = (
   const splitSpaId = event.splitSpaId.toUpperCase();
   const originalSpaId = event.originalSpaId.toUpperCase();
   const timestamp = Date.parse(event.createdAt);
-  const changeMade = getSplitChangeMade(splitSpaId, originalSpaId);
+  const changeMade = getSplitChangeMade(splitSpaId);
+  const changeReason = getSplitChangeReason(originalSpaId, event.splitReason, event.createdByName);
 
   // Preserve the parent's business data and role-specific statuses. A split
   // event creates a new package; it does not independently transition status.
@@ -251,7 +255,7 @@ const buildSplitPackage = (
     isAdminChange: true,
     adminChangeType: "split-spa",
     changeMade,
-    changeReason: event.splitReason,
+    changeReason,
   };
 };
 
@@ -374,7 +378,8 @@ const persistSplitActivity = async (
       id: `${splitSpaId}-${getActivitySuffix(originalSpaId, _id)}`,
       packageId: splitSpaId,
     }));
-  const changeMade = getSplitChangeMade(splitSpaId, originalSpaId);
+  const changeMade = getSplitChangeMade(splitSpaId);
+  const changeReason = getSplitChangeReason(originalSpaId, event.splitReason, event.createdByName);
   const adminActivity = {
     id: `${splitSpaId}-smart-split-${event.splitSpaWaiverId}`,
     packageId: splitSpaId,
@@ -383,7 +388,7 @@ const persistSplitActivity = async (
     isAdminChange: true,
     adminChangeType: "split-spa",
     changeMade,
-    changeReason: event.splitReason,
+    changeReason,
     additionalInformation: event.splitReason,
     submitterName: event.createdByName ?? "",
     submitterEmail: event.createdByEmail ?? "",
