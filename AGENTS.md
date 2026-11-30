@@ -130,18 +130,18 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 - Enterprise JIRA (OY2/OMO): use https://jiraent.cms.gov; Confluence: https://confluenceent.cms.gov
 - Show draft JIRA comments for approval before posting or transitioning tickets.
 - JIRA or CSV review-only requests: assess and report only; do not implement fixes unless explicitly asked.
-- Production investigations are read-only unless the user explicitly permits changes.
+- Production is read-only unless the user explicitly permits changes; before any mutating command, show the exact command/payload (function, profile, stage) and wait for consent.
 - Draft emails, Teams messages, and other external replies for the user to copy and send; do not send them.
 - Harness spec and plan packets should use relative links only, never local absolute file paths.
 - Do not record environment-specific AWS CLI profile names (OneMAC/BigMAC) in `AGENTS.md` or any committed file; keep such environment-specific details only in personal/untracked agent memory.
 - Prefer loading email addresses from the existing `emailAddresses` SSM secret rather than hardcoding them in Lambdas or stacks.
-- Do not run commands that change production without explicit user consent; first show the exact command/payload (function, profile, stage).
+- Prefer lean Playwright E2E focused on critical journeys; quarantine intermittent failures immediately (do not ignore failing tests) to protect pipeline trust.
 - For selective production releases, cut the branch from `production` and cherry-pick only the intended commits (do not merge all of `val`); before merge, review the full diff for new AWS resources, IAM, and any secrets/permissions the code assumes but does not create; afterward merge `production` back into `val` to reconcile history.
 
 ## Learned Workspace Facts
 
-- `proposedEffectiveDate` in Mako/Kafka events is epoch milliseconds; legacy OneMAC records use ISO strings. OpenSearch and the UI use `proposedDate`, which may still be either format depending on source.
-- Date consumers should read `proposedDate` first, then `draft.data.proposedEffectiveDate`; format in UTC and treat numeric values below `1e12` as seconds when normalizing.
+- `proposedEffectiveDate` in Mako/Kafka events is epoch milliseconds; legacy OneMAC records use ISO strings. OpenSearch and the UI use `proposedDate` (either format); consumers should read `proposedDate` first, then `draft.data.proposedEffectiveDate`, format in UTC, and treat numeric values below `1e12` as seconds.
+- Mocked Playwright E2E sets `globalThis.__MAKO_E2E__` so the app skips browser MSW/`setMockUsername` (Playwright + `@msw/playwright` own network); Cognito seed users live under `lib/users/`; flaky tests are listed in `test/quarantine.txt` / `@quarantine` rather than ignored.
 - SEATool reference tables and TypeScript types live under `lib/packages/shared-types/seatool-tables/`.
 - Environment promotion typically follows `main` → `val` → `production` (for example attachment archive rollouts).
 - Before (or as part of) promoting SMART to `val`/`production`, run `bun run bootstrap:bigmac-error-queue` for that pair (`--pair val` / `--pair production`) so `mako-val` / `mako-production` get `bigmacErrorQueueUrl` and `bigmacErrorQueueArn`, then redeploy so `sinkSmart` receives `BIGMAC_ERROR_QUEUE_URL`. Prefer doing secrets before the merge; a secret-only change does not update the Lambda until redeploy. Optional keys: synth succeeds without them, but SMART ingest errors will not reach BigMAC until both are set and the stage is redeployed. Use `--ensure-producer-secret` so OneMAC is in `bigmac/{stage}/sqsProducerAccounts`.
