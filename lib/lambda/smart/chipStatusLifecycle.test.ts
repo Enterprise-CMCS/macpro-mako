@@ -152,6 +152,110 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
 
   afterEach(() => vi.unstubAllEnvs());
 
+  it.each([
+    { newer: "status", first: "status" },
+    { newer: "status", first: "administrative" },
+    { newer: "administrative", first: "status" },
+    { newer: "administrative", first: "administrative" },
+    { newer: "same timestamp", first: "status" },
+    { newer: "same timestamp", first: "administrative" },
+  ])(
+    "keeps the correct CHIP details with $newer newer and $first arriving first",
+    async ({ newer, first }) => {
+      const snapshots = ["status", "administrative"].map((kind) => ({
+        kind,
+        changedAt:
+          newer === "same timestamp" || kind === newer
+            ? "2026-11-03T18:00:00.000Z"
+            : "2026-11-02T18:00:00.000Z",
+      }));
+      if (first === "administrative") snapshots.reverse();
+      for (const { kind, changedAt } of snapshots) {
+        await consumeSmart("Pending - First Clock", changedAt, {
+          operationType:
+            kind === "status" ? "MSP_STATUS_UPDATED" : "MSP_ADMINISTRATIVE_FIELD_UPDATED",
+          initialSubmissionDate: "2026-11-01",
+          state: "Ohio",
+          subject: `${kind} subject`,
+          description: `${kind} description`,
+          typeSelections: [
+            {
+              typeSelectionId: `${kind}-selection`,
+              type: `${kind} type`,
+              subType: `${kind} subtype`,
+              isTypeActive: true,
+              isSubTypeActive: true,
+            },
+          ],
+        });
+      }
+      const winner = newer === "same timestamp" ? "administrative" : newer;
+      expect(document).toMatchObject({
+        origin: "OneMAC",
+        stateStatus: "Under Review",
+        subject: `${winner} subject`,
+        description: `${winner} description`,
+        types: [{ SPA_TYPE_ID: expect.any(Number), SPA_TYPE_NAME: `${winner} type` }],
+        subTypes: [{ TYPE_ID: expect.any(Number), TYPE_NAME: `${winner} subtype` }],
+        submissionDate: SUBMITTED_AT,
+      });
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(history).toHaveLength(1);
+    },
+  );
+
+  it("preserves omitted CHIP fields and supports explicit clears from status snapshots", async () => {
+    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+      subject: "Original subject",
+      description: "Original description",
+      typeSelections: [
+        {
+          typeSelectionId: "eligibility-selection",
+          type: "Eligibility",
+          subType: "MAGI",
+          isTypeActive: true,
+          isSubTypeActive: true,
+        },
+      ],
+    });
+    const existingTypes = document.types;
+    await consumeSmart("Pending - Second Clock", "2026-11-03T18:00:00.000Z", {
+      subject: "New subject",
+      typeSelections: null,
+    });
+    expect(document).toMatchObject({ subject: "New subject", description: "Original description" });
+    expect(document.types).toEqual(existingTypes);
+
+    // An older correction can still update fields omitted by the newer status.
+    await consumeSmart("Pending - Second Clock", "2026-11-02T19:00:00.000Z", {
+      operationType: "MSP_ADMINISTRATIVE_FIELD_UPDATED",
+      initialSubmissionDate: "2026-11-01",
+      state: "Ohio",
+      subject: "Older subject",
+      description: "Corrected description",
+    });
+    expect(document).toMatchObject({
+      subject: "New subject",
+      description: "Corrected description",
+    });
+
+    await consumeSmart("Pending - Second Clock", "2026-11-04T18:00:00.000Z", {
+      subject: null,
+      description: null,
+      typeSelections: [],
+    });
+    expect(document).toMatchObject({ subject: null, description: null, types: [], subTypes: [] });
+    const afterClear = { ...document };
+    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+      subject: "Original subject",
+    });
+    expect(document).toEqual(afterClear);
+    expect(document.makoChangedDate).toBe("2026-11-02T19:00:00.000Z");
+    expect(document.submissionDate).toBe(SUBMITTED_AT);
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(history).toHaveLength(1);
+  });
+
   it("moves from Submitted through intake and review while preserving the State's latest activity", async () => {
     expect(document).toMatchObject({
       authority: "CHIP SPA",

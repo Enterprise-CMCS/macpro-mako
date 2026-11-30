@@ -16,6 +16,7 @@ import {
   resolveSmartPackage,
   smartDate,
 } from "./smartEventHelpers";
+import { getSmartPackageDetailSnapshotUpdates } from "./smartPackageDetailSnapshots";
 import { CHIP_SMART_STATUS_VALUES, mapSmartStatus } from "./smartStatus";
 import { getSmartTypeUpdates, smartTypeSelectionSchema } from "./smartTypeSelections";
 
@@ -108,11 +109,14 @@ const buildStatusUpdates = (
   const normalizedStatusDate = normalizeSmartDate(event.statusDate);
   const { cmsStatus, stateStatus } = getStatus(seatoolStatus);
   const raiUpdates = getRaiUpdates(event, seatoolStatus);
-  // CHIP package details are owned by MSP_ADMINISTRATIVE_FIELD_UPDATED. A
-  // status snapshot may repeat those values, but it must not overwrite a
-  // newer package-detail event. Medicaid retains its established behavior.
-  const acceptsPackageDetails = event.authority === "Medicaid SPA";
-  const typeUpdates = acceptsPackageDetails ? getSmartTypeUpdates(event) : undefined;
+  const isMedicaid = event.authority === "Medicaid SPA";
+  const packageDetailUpdates = isMedicaid
+    ? {
+        ...(hasOwn(event, "subject") ? { subject: event.subject ?? null } : {}),
+        ...(hasOwn(event, "description") ? { description: event.description ?? null } : {}),
+        ...getSmartTypeUpdates(event),
+      }
+    : getSmartPackageDetailSnapshotUpdates(event, document);
   const isFinalDisposition = finalDispositionStatuses.includes(seatoolStatus);
 
   return {
@@ -128,20 +132,14 @@ const buildStatusUpdates = (
     secondClock: getSecondClock(document, raiUpdates, statusMapping.secondClock),
     // A SMART status change is not a new OneMAC State action. Preserve CHIP's
     // Latest Package Activity while retaining Medicaid's existing behavior.
-    ...(acceptsPackageDetails
+    ...(isMedicaid
       ? { makoChangedDate: latestIsoDate(document.makoChangedDate, statusChangedAt) }
       : {}),
     changedDate: latestIsoDate(document.changedDate, statusChangedAt),
     operationType: event.operationType,
     ...raiUpdates,
     ...(isFinalDisposition ? { raiWithdrawEnabled: false } : {}),
-    ...(acceptsPackageDetails && hasOwn(event, "subject")
-      ? { subject: event.subject ?? null }
-      : {}),
-    ...(acceptsPackageDetails && hasOwn(event, "description")
-      ? { description: event.description ?? null }
-      : {}),
-    ...(typeUpdates ?? {}),
+    ...packageDetailUpdates,
     ...(!document.spaWaiverId ? { spaWaiverId: event.spaWaiverId } : {}),
     ...(!document.correlationId && event.correlationId
       ? { correlationId: event.correlationId }
