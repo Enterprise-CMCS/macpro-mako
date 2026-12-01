@@ -86,7 +86,7 @@ describe("SPA FAQ documents", () => {
 
     expect(
       screen.queryByRole("link", {
-        name: "CS 22: Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
+        name: "CS 22: General Eligibility - Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
       }),
     ).not.toBeInTheDocument();
     expect(
@@ -102,7 +102,7 @@ describe("SPA FAQ documents", () => {
     const { rerender } = render(<ChipSpaTemplates />);
 
     const templateLink = screen.getByRole("link", {
-      name: "CS 22: Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
+      name: "CS 22: General Eligibility - Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
     });
     let linkNames = screen.getAllByRole("link").map((link) => link.textContent);
 

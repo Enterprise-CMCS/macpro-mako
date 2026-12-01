@@ -49,6 +49,7 @@ const packageDocument = {
   changedDate: "2026-11-01T18:00:00.000Z",
   subject: "Current subject",
   description: "Current description",
+  smartPackageDetailsChangedAt: "2026-11-13T17:00:00.000Z",
   initialIntakeNeeded: true,
   deleted: false,
   locked: true,
