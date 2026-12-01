@@ -25,7 +25,7 @@ const event: SmartOnemacEvent = {
   createdAt: "2026-11-12T17:00:00.000Z",
   statusChangedAt: CHANGED_AT,
   statusDate: "2026-11-12",
-  status: "Pending - First Clock",
+  status: "Pending",
   // Deliberately stale details echoed on an unrelated status snapshot.
   subject: "Old subject",
   description: "Old description",
@@ -118,6 +118,7 @@ describe("CHIP MSP_STATUS_UPDATED", () => {
       smartStatusChangedAt: CHANGED_AT,
       initialIntakeNeeded: false,
       locked: false,
+      secondClock: false,
     });
     for (const field of [
       "id",
@@ -143,27 +144,21 @@ describe("CHIP MSP_STATUS_UPDATED", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it.each([
-    "Pending - First Clock",
-    "Pending - Second Clock",
-    "Pending Concurrence",
-    "Pending - Concurrence",
-    "Pending Approval",
-    "Pending - Approval",
-    "Pending Disapproval",
-    "Pending - Disapproval",
-  ])("offers upload and withdrawal for State users in %s", async (status) => {
-    await handleMspStatusUpdated(context({ status }));
-    const document = { ...packageDocument, ...updateSpy.mock.calls[0][3] };
-    expect(document.stateStatus).toBe("Under Review");
-    expect(getAvailableActions(TEST_STATE_SUBMITTER_USER, document)).toEqual([
-      Action.UPLOAD_SUBSEQUENT_DOCUMENTS,
-      Action.WITHDRAW_PACKAGE,
-    ]);
-    expect(getAvailableActions(TEST_REVIEWER_USER, document)).not.toContain(
-      Action.UPLOAD_SUBSEQUENT_DOCUMENTS,
-    );
-  });
+  it.each(["Pending", "Pending Concurrence", "Pending Approval", "Pending Disapproval"])(
+    "offers upload and withdrawal for State users in %s",
+    async (status) => {
+      await handleMspStatusUpdated(context({ status }));
+      const document = { ...packageDocument, ...updateSpy.mock.calls[0][3] };
+      expect(document.stateStatus).toBe("Under Review");
+      expect(getAvailableActions(TEST_STATE_SUBMITTER_USER, document)).toEqual([
+        Action.UPLOAD_SUBSEQUENT_DOCUMENTS,
+        Action.WITHDRAW_PACKAGE,
+      ]);
+      expect(getAvailableActions(TEST_REVIEWER_USER, document)).not.toContain(
+        Action.UPLOAD_SUBSEQUENT_DOCUMENTS,
+      );
+    },
+  );
 
   it.each(["Approved", "Disapproved", "Withdrawn"])(
     "sets final disposition for %s and closes State actions",
@@ -186,31 +181,36 @@ describe("CHIP MSP_STATUS_UPDATED", () => {
     expect(updateSpy.mock.calls[0][3]).toHaveProperty("finalDispositionDate", null);
   });
 
-  it("preserves State-owned RAI dates echoed as null or older values", async () => {
-    await handleMspStatusUpdated(
-      context(
-        {
-          status: "Pending - Second Clock",
-          rai: {
-            formalRaiRequested: true,
-            raiRequestedDate: "2026-11-02",
-            raiResponseReceivedDate: "2026-11-03",
-            raiResponseWithdrawnDate: null,
+  it.each(["Pending", "Pending Concurrence", "Pending Approval", "Pending Disapproval"])(
+    "keeps CHIP %s out of a second clock and preserves State-owned RAI dates",
+    async (status) => {
+      await handleMspStatusUpdated(
+        context(
+          {
+            status,
+            rai: {
+              formalRaiRequested: true,
+              raiRequestedDate: "2026-11-02",
+              raiResponseReceivedDate: "2026-11-03",
+              raiResponseWithdrawnDate: null,
+            },
           },
-        },
-        {
-          raiReceivedDate: "2026-11-11T18:15:00.000Z",
-          raiWithdrawnDate: "2026-11-10T15:00:00.000Z",
-        },
-      ),
-    );
-    expect(updateSpy.mock.calls[0][3]).toMatchObject({
-      secondClock: true,
-      raiRequestedDate: "2026-11-02T05:00:00.000Z",
-    });
-    expect(updateSpy.mock.calls[0][3]).not.toHaveProperty("raiReceivedDate");
-    expect(updateSpy.mock.calls[0][3]).not.toHaveProperty("raiWithdrawnDate");
-  });
+          {
+            secondClock: true,
+            raiReceivedDate: "2026-11-11T18:15:00.000Z",
+            raiWithdrawnDate: "2026-11-10T15:00:00.000Z",
+          },
+        ),
+      );
+      expect(updateSpy.mock.calls[0][3]).toMatchObject({
+        secondClock: false,
+        raiRequestedDate: "2026-11-02T05:00:00.000Z",
+      });
+      expect(updateSpy.mock.calls[0][3]).not.toHaveProperty("raiReceivedDate");
+      expect(updateSpy.mock.calls[0][3]).not.toHaveProperty("raiWithdrawnDate");
+      expect(errorSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["authority mismatch", { authority: "Medicaid SPA" }],
@@ -364,12 +364,19 @@ describe("CHIP MSP_STATUS_UPDATED", () => {
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it.each(["Pending Third Clock", "CHIP Approved"])(
-    "reports unsupported status %s",
-    async (status) => {
-      await handleMspStatusUpdated(context({ status }));
-      expect(updateSpy).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "--None--",
+    "Pending - First Clock",
+    "Pending - Second Clock",
+    "Pending - Concurrence",
+    "Pending - Approval",
+    "Pending - Disapproval",
+    "Pending Third Clock",
+    "CHIP Approved",
+  ])("reports unsupported status %s", async (status) => {
+    await handleMspStatusUpdated(context({ status }));
+    expect(updateSpy).not.toHaveBeenCalled();
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalled();
+  });
 });
