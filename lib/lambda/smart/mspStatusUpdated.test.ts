@@ -164,6 +164,7 @@ describe("handleMspStatusUpdated", () => {
   it("uses payload authority for CHIP status without overwriting package details", async () => {
     const chipPackage = {
       authority: "CHIP SPA",
+      smartPackageDetailsChangedAt: "2026-09-04T17:00:00.000Z",
       subject: "Newer CHIP subject",
       description: "Newer CHIP description",
       types: [{ SPA_TYPE_ID: 1, SPA_TYPE_NAME: "Administration" }],
