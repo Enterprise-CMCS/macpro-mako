@@ -254,6 +254,7 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
         smartStatusChangedAt: "2026-11-24T18:00:00.000Z",
         smartAssignmentChangedAt: "2026-11-24T18:00:00.000Z",
         smartPackageDetailsChangedAt: "2026-11-24T18:00:00.000Z",
+        smartPackageDetailFieldChangedAt: { subject: "2026-11-24T18:00:00.000Z" },
         smartPackageDetailsPreviousId: "OH-26-OLDER-ID",
       });
 
@@ -264,6 +265,7 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
       expect(child).not.toHaveProperty("smartStatusChangedAt");
       expect(child).not.toHaveProperty("smartAssignmentChangedAt");
       expect(child).not.toHaveProperty("smartPackageDetailsChangedAt");
+      expect(child).not.toHaveProperty("smartPackageDetailFieldChangedAt");
       expect(child).not.toHaveProperty("smartPackageDetailsPreviousId");
     });
 
@@ -413,6 +415,20 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
       expect(errorSpy).not.toHaveBeenCalled();
     });
 
+    it("retains field timestamps from a child administrative snapshot without a status event", async () => {
+      const changedAt = "2026-11-23T17:59:59.000Z";
+      const snapshot = {
+        smartPackageDetailsChangedAt: changedAt,
+        smartPackageDetailFieldChangedAt: { subject: changedAt, typeSelections: changedAt },
+        subject: null,
+        types: [],
+        subTypes: [],
+      };
+      await handleMspSplitSpaCreated(context(reservation(snapshot)));
+      expect(updateSpy.mock.calls[0][3]).toMatchObject(snapshot);
+      expect(errorSpy).not.toHaveBeenCalled();
+    });
+
     it("rejects a different authority that wins the child create race", async () => {
       createSpy.mockResolvedValueOnce({ created: false, reason: "version_conflict" });
       getSpy.mockImplementation(async (_domain, _index, id) =>
@@ -434,8 +450,13 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
     });
 
     it.each(["before", "after"])(
-      "retains real child status and assignment projections arriving %s the split",
+      "retains real child status, detail, and assignment projections arriving %s the split",
       async (order) => {
+        parent.smartPackageDetailFieldChangedAt = {
+          subject: "2026-11-24T18:00:00.000Z",
+          description: "2026-11-24T18:00:00.000Z",
+          typeSelections: "2026-11-24T18:00:00.000Z",
+        };
         let child: Record<string, unknown> | undefined;
         let version = 0;
         const result = () => (child ? { ...item(child), _seq_no: version } : undefined);
@@ -469,6 +490,17 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
             status: "Pending RAI",
             statusChangedAt: "2026-11-23T17:59:58.000Z",
             statusDate: "2026-11-23",
+            subject: "Child-specific subject",
+            description: "Child-specific description",
+            typeSelections: [
+              {
+                typeSelectionId: "child-type-selection",
+                type: "Eligibility",
+                subType: "MAGI",
+                isTypeActive: true,
+                isSubTypeActive: true,
+              },
+            ],
             rai: { formalRaiRequested: true, raiRequestedDate: "2026-11-23" },
           });
           await consume({
@@ -518,6 +550,19 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
           secondClock: false,
           raiReceivedDate: null,
           submissionDate: parent.submissionDate,
+          subject: "Child-specific subject",
+          description: "Child-specific description",
+          types: [{ SPA_TYPE_ID: expect.any(Number), SPA_TYPE_NAME: "Eligibility" }],
+          subTypes: [{ TYPE_ID: expect.any(Number), TYPE_NAME: "MAGI" }],
+          ...(authority === "CHIP SPA"
+            ? {
+                smartPackageDetailFieldChangedAt: {
+                  subject: "2026-11-23T17:59:58.000Z",
+                  description: "2026-11-23T17:59:58.000Z",
+                  typeSelections: "2026-11-23T17:59:58.000Z",
+                },
+              }
+            : {}),
           leadAnalystName: "Child CPOC",
           reviewTeam: [{ name: "Child SRT", email: "srt@example.com" }],
         });

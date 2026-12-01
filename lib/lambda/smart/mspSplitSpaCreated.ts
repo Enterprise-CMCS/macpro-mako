@@ -191,6 +191,11 @@ const reservationProjections = [
       "raiReceivedDate",
       "raiWithdrawnDate",
       "raiWithdrawEnabled",
+      "subject",
+      "description",
+      "types",
+      "subTypes",
+      "smartPackageDetailFieldChangedAt",
     ],
   },
   {
@@ -207,6 +212,7 @@ const reservationProjections = [
   {
     timestamp: "smartPackageDetailsChangedAt",
     fields: [
+      "smartPackageDetailFieldChangedAt",
       "subject",
       "description",
       "types",
@@ -255,6 +261,7 @@ const buildSplitPackage = (
     originalSpaId: _originalSpaId,
     originalSpaWaiverId: _originalSpaWaiverId,
     smartAssignmentChangedAt: _smartAssignmentChangedAt,
+    smartPackageDetailFieldChangedAt: _smartPackageDetailFieldChangedAt,
     smartPackageDetailsChangedAt: _smartPackageDetailsChangedAt,
     smartPackageDetailsPreviousId: _smartPackageDetailsPreviousId,
     smartRecordType: _smartRecordType,
