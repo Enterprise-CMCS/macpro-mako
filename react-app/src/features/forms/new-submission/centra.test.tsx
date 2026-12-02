@@ -62,12 +62,11 @@ describe("Centra form", () => {
     expect(
       await screen.findByRole("option", { name: CE_HARDSHIP_KIND_LABELS.CE_SADE }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("option", { name: CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("option", { name: CE_HARDSHIP_KIND_LABELS.CE_NEA }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      CE_HARDSHIP_KIND_LABELS.CE_NEA,
+      CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT,
+      CE_HARDSHIP_KIND_LABELS.CE_SADE,
+    ]);
     await userEvent.click(screen.getByRole("option", { name: CE_HARDSHIP_KIND_LABELS.CE_SADE }));
   });
 

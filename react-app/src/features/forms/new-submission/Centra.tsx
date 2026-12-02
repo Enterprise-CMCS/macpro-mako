@@ -47,9 +47,9 @@ import {
 } from "./content";
 
 const CENTRA_REQUEST_TYPES = [
-  "CE_SADE",
-  "CE_UNEMPLOYMENT",
   "CE_NEA",
+  "CE_UNEMPLOYMENT",
+  "CE_SADE",
 ] as const satisfies readonly CeHardshipKindCode[];
 
 const emptyAttachments = {
