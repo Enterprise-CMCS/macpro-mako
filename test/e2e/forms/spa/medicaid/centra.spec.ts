@@ -57,11 +57,6 @@ const selectRequestType = async (page: Page, label: string) => {
   await expect(page.getByRole("combobox", { name: "Request Type" })).toContainText(label);
 };
 
-const selectState = async (page: Page, label: string) => {
-  await page.getByRole("combobox", { name: "State" }).click();
-  await page.getByRole("option", { name: label }).click();
-};
-
 const pickProposedEffectiveDate = async (page: Page) => {
   await page.getByTestId("proposedEffectiveDate-datepicker").click();
   await page.keyboard.press("Enter");
@@ -108,7 +103,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
         await selectRequestType(page, label);
       }
 
-      await selectState(page, "Maryland (MD)");
+      await expect(page.getByRole("combobox", { name: "State" })).toHaveCount(0);
       await page.locator("#ce-submission-id").fill("MD-CE-26-101");
       await expect(page.locator("#ce-submission-id")).toHaveValue("MD-CE-26-101");
       await pickProposedEffectiveDate(page);
@@ -141,7 +136,6 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       test.setTimeout(90_000);
       await openCentraForm(page);
       await page.locator("#ce-submission-id").fill("MD-CE-26-210");
-      await expect(page.getByRole("combobox", { name: "State" })).toContainText("Maryland (MD)");
       await page.getByTestId("save-draft-form").click();
       await expect(page.getByTestId("draft-save-status")).toContainText("Progress saved");
 
@@ -262,7 +256,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
   });
 
   test.describe("sad paths", () => {
-    test("blocks invalid, unauthorized, mismatched, and duplicate ids", async ({ page }) => {
+    test("blocks invalid, unauthorized, and duplicate ids", async ({ page }) => {
       await openCentraForm(page);
       const id = page.locator("#ce-submission-id");
 
@@ -275,10 +269,8 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await id.fill("ZZ-CE-26-001");
       await expect(page.getByText(UNAUTHORIZED_STATE_MESSAGE)).toBeVisible();
 
-      await selectState(page, "Maryland (MD)");
       await id.fill("AK-CE-26-001");
       await expect(id).toHaveValue("AK-CE-26-001");
-      await expect(page.getByRole("combobox", { name: "State" })).toContainText("Maryland (MD)");
       await expect(page.getByText(UNAUTHORIZED_STATE_MESSAGE)).toBeVisible();
       await expect(page.getByTestId("submit-action-form")).toBeDisabled();
 

@@ -8,7 +8,7 @@ import { renderFormWithPackageSectionAsync } from "@/utils/test-helpers";
 import { mockApiRefinements, skipCleanup } from "@/utils/test-helpers/skipCleanup";
 import { uploadFiles } from "@/utils/test-helpers/uploadFiles";
 
-import { authorizedStateFromCeId, CentraForm, syncCeIdPrefix } from "./Centra";
+import { CentraForm } from "./Centra";
 import {
   CENTRA_FORM_DESCRIPTION,
   CENTRA_FORM_TITLE,
@@ -22,16 +22,6 @@ vi.mock("@/hooks/useFeatureFlag", () => ({
 }));
 
 const upload = uploadFiles<(typeof formSchemas)["ce-record-submitted"]>();
-
-describe("CEntra id helpers", () => {
-  test("rewrites only a CE id prefix", () => {
-    expect(syncCeIdPrefix("VA", "MD-CE-26-001")).toBe("VA-CE-26-001");
-    expect(syncCeIdPrefix("VA", "md-ce-26-001")).toBe("VA-CE-26-001");
-    expect(syncCeIdPrefix("VA", "")).toBe("");
-    expect(authorizedStateFromCeId("MD-CE-26-001", ["MD", "VA"])).toBe("MD");
-    expect(authorizedStateFromCeId("AK-CE-26-001", ["MD"])).toBeNull();
-  });
-});
 
 describe("Centra form", () => {
   beforeAll(async () => {
@@ -70,7 +60,7 @@ describe("Centra form", () => {
     await userEvent.click(screen.getByRole("option", { name: CE_HARDSHIP_KIND_LABELS.CE_SADE }));
   });
 
-  test("validates the submission id and keeps the state prefix in sync", async () => {
+  test("validates the submission id without a state field", async () => {
     const idInput = screen.getByLabelText(/Submission ID/);
 
     await userEvent.type(idInput, "MD-CE-26-0001");
@@ -80,16 +70,9 @@ describe("Centra form", () => {
     await userEvent.type(idInput, "MD-CE-26-001");
 
     await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Maryland (MD)");
+      expect(screen.queryByText(CE_PACKAGE_ID_FORMAT_MESSAGE)).not.toBeInTheDocument();
     });
-
-    await userEvent.click(screen.getByRole("combobox", { name: "State" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Virginia (VA)" }));
-    expect(idInput).toHaveValue("VA-CE-26-001");
-
-    await userEvent.click(screen.getByRole("combobox", { name: "State" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Maryland (MD)" }));
-    expect(idInput).toHaveValue("MD-CE-26-001");
+    expect(screen.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
   });
 
   test("requires additional information before enabling Save & Submit", async () => {
@@ -101,9 +84,6 @@ describe("Centra form", () => {
     const idInput = screen.getByLabelText(/Submission ID/);
     await userEvent.clear(idInput);
     await userEvent.type(idInput, "MD-CE-26-101");
-    await waitFor(() => {
-      expect(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Maryland (MD)");
-    });
 
     await userEvent.click(screen.getByTestId("proposedEffectiveDate-datepicker"));
     await userEvent.keyboard("{Enter}");
