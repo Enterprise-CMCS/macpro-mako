@@ -33,7 +33,7 @@ export const CE_HARDSHIP_KIND_LABELS: Record<CeHardshipKindCode, string> = {
 };
 
 export const CE_ATTACHMENT_LABELS = {
-  ceTemplate: "Template",
+  ceTemplate: "Short-Term Hardship Request",
   other: "Other Supporting Documentation",
 } as const;
 
@@ -52,7 +52,7 @@ export interface CeAttachmentSlot {
 }
 
 export interface CeAttachments {
-  /** Label: "Template". */
+  /** Label: "Short-Term Hardship Request". */
   ceTemplate: CeAttachmentSlot;
   /** Label: "Other Supporting Documentation". */
   other: CeAttachmentSlot;

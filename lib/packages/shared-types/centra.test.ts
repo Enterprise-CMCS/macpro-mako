@@ -20,7 +20,7 @@ describe("CEntra contract", () => {
     expect(CE_HARDSHIP_EXCEPTION_AUTHORITY).toBe("CE_HARDSHIP_EXCEPTION");
     expect(CE_HARDSHIP_EXCEPTION_LABEL).toBe("CE Hardship Exception");
     expect(CE_ATTACHMENT_LABELS).toEqual({
-      ceTemplate: "Template",
+      ceTemplate: "Short-Term Hardship Request",
       other: "Other Supporting Documentation",
     });
   });

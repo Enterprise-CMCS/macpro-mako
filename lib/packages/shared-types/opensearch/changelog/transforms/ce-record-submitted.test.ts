@@ -28,7 +28,7 @@ describe("ce-record-submitted changelog transform", () => {
     expect(result.attachments).toEqual([
       {
         filename: "request.pdf",
-        title: "Template",
+        title: "Short-Term Hardship Request",
         bucket: "mako-attachments",
         key: "MD-CE-26-001/ceTemplate/request.pdf",
         uploadDate: result.attachments[0]?.uploadDate,

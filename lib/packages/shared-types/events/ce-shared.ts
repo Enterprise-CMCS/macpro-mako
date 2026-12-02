@@ -75,7 +75,8 @@ export function refineCeSubmission(value: CeSubmissionCrossFields, ctx: z.Refine
   if (templateFiles + otherFiles < 1) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "At least one file is required across Template and Other Supporting Documentation.",
+      message:
+        "At least one file is required across Short-Term Hardship Request and Other Supporting Documentation.",
       path: ["attachments"],
     });
   }

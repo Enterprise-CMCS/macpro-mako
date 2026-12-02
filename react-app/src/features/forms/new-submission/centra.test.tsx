@@ -52,7 +52,7 @@ describe("Centra form", () => {
     expect(infoBanner).toHaveTextContent(CENTRA_FORM_DESCRIPTION);
     expect(infoBanner).toHaveTextContent(NEW_SUBMISSION_PROGRESS_LOSS_REMINDER);
     expect(screen.getByText(CENTRA_ID_EXAMPLE)).toBeInTheDocument();
-    expect(screen.getByTestId("ceTemplate-label")).toHaveTextContent("Template");
+    expect(screen.getByTestId("ceTemplate-label")).toHaveTextContent("Short-Term Hardship Request");
     expect(screen.getByTestId("other-label")).toHaveTextContent("Other Supporting Documentation");
     expect(screen.getByTestId("save-draft-form")).toHaveTextContent("Save");
     expect(screen.getByTestId("submit-action-form")).toHaveTextContent("Save & Submit");

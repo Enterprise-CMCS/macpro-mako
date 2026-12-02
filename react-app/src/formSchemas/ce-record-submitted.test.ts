@@ -71,7 +71,7 @@ describe("ce-record-submitted form schema", () => {
     if (templateOnly.success) {
       expect(templateOnly.data.event).toBe("ce-record-submitted");
       expect(templateOnly.data.authority).toBe("CE_HARDSHIP_EXCEPTION");
-      expect(templateOnly.data.attachments.ceTemplate.label).toBe("Template");
+      expect(templateOnly.data.attachments.ceTemplate.label).toBe("Short-Term Hardship Request");
       expect(templateOnly.data.attachments.other.label).toBe("Other Supporting Documentation");
     }
   });

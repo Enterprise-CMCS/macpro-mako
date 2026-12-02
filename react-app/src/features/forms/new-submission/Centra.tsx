@@ -255,8 +255,8 @@ export const CentraForm = () => (
         <p data-testid="attachments-instructions" key="centra-attachment-instructions">
           Maximum file size of 80 MB per attachment.{" "}
           <span className="font-bold">You can add multiple files per attachment type.</span> At
-          least one file is required across Template and Other Supporting Documentation. Read the
-          description for each of the attachment types on the{" "}
+          least one file is required across Short-Term Hardship Request and Other Supporting
+          Documentation. Read the description for each of the attachment types on the{" "}
           <Link
             to={getFAQLinkForAttachments("ce-record-submitted")}
             target={FAQ_TAB}

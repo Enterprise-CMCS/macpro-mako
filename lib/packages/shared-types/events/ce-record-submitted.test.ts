@@ -27,7 +27,7 @@ describe("ce-record-submitted schema", () => {
       submitterEmail: "alex.rivera@maryland.gov",
       timestamp: CE_TIMESTAMP,
     });
-    expect(parsed.attachments.ceTemplate.label).toBe("Template");
+    expect(parsed.attachments.ceTemplate.label).toBe("Short-Term Hardship Request");
     expect(parsed.attachments.other.label).toBe("Other Supporting Documentation");
     expect(parsed.attachments.ceTemplate.files).toHaveLength(1);
     expect(parsed.attachments.other.files).toHaveLength(1);
