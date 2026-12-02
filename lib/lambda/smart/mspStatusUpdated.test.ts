@@ -172,7 +172,7 @@ describe("handleMspStatusUpdated", () => {
     } as const;
     await handleMspStatusUpdated(
       createContext({
-        event: { ...event, authority: "CHIP SPA" } as SmartOnemacEvent,
+        event: { ...event, authority: "CHIP SPA", status: "Pending" } as SmartOnemacEvent,
         existence: {
           mainById: packageById(chipPackage),
           mainBySpaWaiverId: packageSearch(chipPackage),
@@ -456,7 +456,13 @@ describe("handleMspStatusUpdated", () => {
     expect(updateItemSpy).not.toHaveBeenCalled();
   });
 
-  it.each(["Pending Third Clock", "Pending"])(
+  it.each([
+    "Pending Third Clock",
+    "Pending",
+    "Pending - Concurrence",
+    "Pending - Approval",
+    "Pending - Disapproval",
+  ])(
     "publishes validation for unsupported Medicaid status %s instead of writing",
     async (status) => {
       const invalidEvent = { ...event, status } as SmartOnemacEvent;

@@ -39,7 +39,7 @@ const event = Object.freeze({
   correlationId: "9fb54847-2eca-465d-b6a3-253ccfc565d8",
   origin: "SMART",
   authority: "CHIP SPA",
-  status: "Pending - First Clock",
+  status: "Pending",
   createdAt: CREATED_AT,
   createdByUserId: "005SMARTUSER",
   createdByName: "CHIP Super User",

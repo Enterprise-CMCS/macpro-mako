@@ -171,7 +171,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       }));
       if (first === "administrative") snapshots.reverse();
       for (const { kind, changedAt } of snapshots) {
-        await consumeSmart("Pending - First Clock", changedAt, {
+        await consumeSmart("Pending", changedAt, {
           operationType:
             kind === "status" ? "MSP_STATUS_UPDATED" : "MSP_ADMINISTRATIVE_FIELD_UPDATED",
           initialSubmissionDate: "2026-11-01",
@@ -205,7 +205,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   );
 
   it("preserves omitted CHIP fields and supports explicit clears from status snapshots", async () => {
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z", {
       subject: "Original subject",
       description: "Original description",
       typeSelections: [
@@ -219,7 +219,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       ],
     });
     const existingTypes = document.types;
-    await consumeSmart("Pending - Second Clock", "2026-11-03T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-03T18:00:00.000Z", {
       subject: "New subject",
       typeSelections: null,
     });
@@ -227,7 +227,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
     expect(document.types).toEqual(existingTypes);
 
     // An older correction can still update fields omitted by the newer status.
-    await consumeSmart("Pending - Second Clock", "2026-11-02T19:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T19:00:00.000Z", {
       operationType: "MSP_ADMINISTRATIVE_FIELD_UPDATED",
       initialSubmissionDate: "2026-11-01",
       state: "Ohio",
@@ -239,14 +239,14 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       description: "Corrected description",
     });
 
-    await consumeSmart("Pending - Second Clock", "2026-11-04T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-04T18:00:00.000Z", {
       subject: null,
       description: null,
       typeSelections: [],
     });
     expect(document).toMatchObject({ subject: null, description: null, types: [], subTypes: [] });
     const afterClear = { ...document };
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z", {
       subject: "Original subject",
     });
     expect(document).toEqual(afterClear);
@@ -256,53 +256,45 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
     expect(history).toHaveLength(1);
   });
 
-  it.each(["Pending - First Clock", "Pending"])(
-    "moves from Submitted through intake to %s while preserving the State's latest activity",
-    async (reviewStatus) => {
-      expect(document).toMatchObject({
-        authority: "CHIP SPA",
-        origin: "OneMAC",
-        stateStatus: "Submitted",
-        cmsStatus: "Submitted - Intake Needed",
-        submissionDate: SUBMITTED_AT,
-      });
-      await consumeSmart("Intake Needed", "2026-11-01T18:01:00.000Z");
-      expect(document.spaWaiverId).toBe(EXTERNAL_ID);
-      expect(document.stateStatus).toBe("Submitted");
-      await consumeSmart(reviewStatus, "2026-11-02T18:00:00.000Z");
-      expect(document).toMatchObject({
-        stateStatus: "Under Review",
-        cmsStatus: "Pending",
-        secondClock: false,
-        locked: false,
-        initialIntakeNeeded: false,
-      });
-      expect(actions()).toEqual([Action.UPLOAD_SUBSEQUENT_DOCUMENTS, Action.WITHDRAW_PACKAGE]);
-      expect(document.makoChangedDate).toBe(SUBMITTED_AT);
+  it("moves from Submitted through intake to Pending while preserving the State's latest activity", async () => {
+    expect(document).toMatchObject({
+      authority: "CHIP SPA",
+      origin: "OneMAC",
+      stateStatus: "Submitted",
+      cmsStatus: "Submitted - Intake Needed",
+      submissionDate: SUBMITTED_AT,
+    });
+    await consumeSmart("Intake Needed", "2026-11-01T18:01:00.000Z");
+    expect(document.spaWaiverId).toBe(EXTERNAL_ID);
+    expect(document.stateStatus).toBe("Submitted");
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
+    expect(document).toMatchObject({
+      stateStatus: "Under Review",
+      cmsStatus: "Pending",
+      secondClock: false,
+      locked: false,
+      initialIntakeNeeded: false,
+    });
+    expect(actions()).toEqual([Action.UPLOAD_SUBSEQUENT_DOCUMENTS, Action.WITHDRAW_PACKAGE]);
+    expect(document.makoChangedDate).toBe(SUBMITTED_AT);
 
-      applyStateAction("upload-subsequent-documents", "2026-11-02T18:10:00.000Z", {
-        attachments: { other: attachment },
-      });
-      expect(document.makoChangedDate).toBe("2026-11-02T18:10:00.000Z");
-      expect(history.map((entry) => entry.event)).toEqual([
-        "new-chip-details-submission",
-        "upload-subsequent-documents",
-      ]);
-      expect(errorSpy).not.toHaveBeenCalled();
-      expect(createSpy).not.toHaveBeenCalled();
-    },
-  );
+    applyStateAction("upload-subsequent-documents", "2026-11-02T18:10:00.000Z", {
+      attachments: { other: attachment },
+    });
+    expect(document.makoChangedDate).toBe("2026-11-02T18:10:00.000Z");
+    expect(history.map((entry) => entry.event)).toEqual([
+      "new-chip-details-submission",
+      "upload-subsequent-documents",
+    ]);
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(createSpy).not.toHaveBeenCalled();
+  });
 
-  it.each([
-    { reviewStatus: "Pending - Second Clock", toggleOrder: "before" },
-    { reviewStatus: "Pending - Second Clock", toggleOrder: "after" },
-    { reviewStatus: "Pending", toggleOrder: "before" },
-    { reviewStatus: "Pending", toggleOrder: "after" },
-  ])(
-    "supports the RAI lifecycle with the toggle $toggleOrder the $reviewStatus status update",
-    async ({ reviewStatus, toggleOrder }) => {
+  it.each(["before", "after"])(
+    "supports the RAI lifecycle with the toggle %s the Pending status update",
+    async (toggleOrder) => {
       const originalDeadline = formatNinetyDaysDate(Date.parse(document.submissionDate));
-      await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z");
+      await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
       await consumeSmart("Pending RAI", "2026-11-03T18:00:00.000Z", {
         rai: {
           formalRaiRequested: true,
@@ -340,15 +332,15 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       });
 
       const enableToggle = (changedAt = "2026-11-03T20:01:00.000Z") =>
-        consumeSmart(reviewStatus, changedAt, {
+        consumeSmart("Pending", changedAt, {
           operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
           raiId: "chip-rai-1",
           raiName: `${ID}-RAI-1`,
           raiWithdrawnToggle: true,
           raiWithdrawnToggleDate: changedAt,
         });
-      const secondClock = () =>
-        consumeSmart(reviewStatus, "2026-11-03T20:00:00.000Z", {
+      const resumeReview = () =>
+        consumeSmart("Pending", "2026-11-03T20:00:00.000Z", {
           rai: {
             formalRaiRequested: true,
             raiRequestedDate: "2026-11-03",
@@ -358,14 +350,14 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         });
       if (toggleOrder === "before") {
         await enableToggle();
-        await secondClock();
+        await resumeReview();
       } else {
-        await secondClock();
+        await resumeReview();
         await enableToggle();
       }
       expect(document).toMatchObject({
         stateStatus: "Under Review",
-        secondClock: true,
+        secondClock: false,
         raiWithdrawEnabled: true,
         raiReceivedDate: "2026-11-03T19:00:00.000Z",
         locked: false,
@@ -377,7 +369,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         Action.WITHDRAW_PACKAGE,
       ]);
 
-      await consumeSmart(reviewStatus, "2026-11-03T20:02:00.000Z", {
+      await consumeSmart("Pending", "2026-11-03T20:02:00.000Z", {
         operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
         raiId: "chip-rai-1",
         raiName: `${ID}-RAI-1`,
@@ -403,7 +395,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
 
       const afterWithdrawal = { ...document };
       // A duplicate status snapshot must not undo the newer State request.
-      await secondClock();
+      await resumeReview();
       expect(document).toEqual(afterWithdrawal);
       await enableToggle(activeToggleDate);
       expect(document).toEqual(afterWithdrawal);
@@ -428,11 +420,11 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         },
       });
       expect(document.raiReceivedDate).toBe("2026-11-04T18:00:00.000Z");
-      await consumeSmart(reviewStatus, "2026-11-04T19:00:00.000Z");
+      await consumeSmart("Pending", "2026-11-04T19:00:00.000Z");
 
       const afterResubmission = { ...document };
       // An older review status must preserve the newer response and clock.
-      await secondClock();
+      await resumeReview();
       expect(document).toEqual(afterResubmission);
       await enableToggle(activeToggleDate);
       expect(document).toEqual(afterResubmission);
@@ -497,7 +489,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   });
 
   it("moves a State package withdrawal request to Package Withdrawn with the final business date", async () => {
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z");
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
     applyStateAction("withdraw-package", "2026-11-02T19:00:00.000Z", {
       attachments: { officialWithdrawalLetter: attachment },
     });

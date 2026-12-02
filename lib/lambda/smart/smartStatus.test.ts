@@ -1,11 +1,7 @@
 import { getStatus, SEATOOL_STATUS } from "shared-types";
 import { describe, expect, it } from "vitest";
 
-import {
-  CHIP_SMART_STATUS_VALUES,
-  mapSmartStatus,
-  mapSmartStatusToSeatoolStatus,
-} from "./smartStatus";
+import { mapSmartStatus, mapSmartStatusToSeatoolStatus } from "./smartStatus";
 
 describe("mapSmartStatusToSeatoolStatus", () => {
   it.each([
@@ -23,7 +19,7 @@ describe("mapSmartStatusToSeatoolStatus", () => {
     expect(mapSmartStatusToSeatoolStatus(smartStatus)).toBe(seatoolStatus);
   });
 
-  it.each(["Unknown status", "Pkg Received", "Package Received"])(
+  it.each(["Unknown status", "Pkg Received", "Package Received", "Pending"])(
     "returns undefined for unsupported SMART status %s",
     (smartStatus) => {
       expect(mapSmartStatusToSeatoolStatus(smartStatus)).toBeUndefined();
@@ -34,16 +30,11 @@ describe("mapSmartStatusToSeatoolStatus", () => {
 describe("CHIP SMART status crosswalk", () => {
   it.each([
     ["Intake Needed", "Submitted", "Submitted - Intake Needed", false],
-    ["Pending", "Under Review", "Pending", undefined],
-    ["Pending - First Clock", "Under Review", "Pending", false],
+    ["Pending", "Under Review", "Pending", false],
     ["Pending RAI", "RAI Issued", "Pending - RAI", false],
-    ["Pending - Second Clock", "Under Review", "Pending", true],
-    ["Pending Concurrence", "Under Review", "Pending - Concurrence", undefined],
-    ["Pending - Concurrence", "Under Review", "Pending - Concurrence", undefined],
-    ["Pending Approval", "Under Review", "Pending - Approval", undefined],
-    ["Pending - Approval", "Under Review", "Pending - Approval", undefined],
-    ["Pending Disapproval", "Under Review", "Pending - Disapproval", undefined],
-    ["Pending - Disapproval", "Under Review", "Pending - Disapproval", undefined],
+    ["Pending Concurrence", "Under Review", "Pending - Concurrence", false],
+    ["Pending Approval", "Under Review", "Pending - Approval", false],
+    ["Pending Disapproval", "Under Review", "Pending - Disapproval", false],
     ["Approved", "Approved", "Approved", false],
     ["Disapproved", "Disapproved", "Disapproved", false],
     ["Withdrawn", "Package Withdrawn", "Package Withdrawn", false],
@@ -53,22 +44,17 @@ describe("CHIP SMART status crosswalk", () => {
     expect(mapping?.secondClock).toBe(secondClock);
   });
 
-  it.each(["Unknown", "Pending Third Clock", "__proto__", "toString"])(
-    "does not infer a status for %s",
-    (status) => {
-      expect(mapSmartStatus(status, "CHIP SPA")).toBeUndefined();
-    },
-  );
-
-  it("keeps the additional CHIP spellings out of the Medicaid contract", () => {
-    for (const status of CHIP_SMART_STATUS_VALUES.filter(
-      (value) =>
-        value === "Pending" ||
-        value === "Pending - Disapproval" ||
-        value === "Pending - Approval" ||
-        value === "Pending - Concurrence",
-    )) {
-      expect(mapSmartStatus(status, "Medicaid SPA")).toBeUndefined();
-    }
+  it.each([
+    "--None--",
+    "Unknown",
+    "Pending - First Clock",
+    "Pending - Second Clock",
+    "Pending - Concurrence",
+    "Pending - Approval",
+    "Pending - Disapproval",
+    "__proto__",
+    "toString",
+  ])("does not infer a CHIP status for %s", (status) => {
+    expect(mapSmartStatus(status, "CHIP SPA")).toBeUndefined();
   });
 });

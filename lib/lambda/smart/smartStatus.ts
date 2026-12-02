@@ -16,11 +16,15 @@ export const SMART_STATUS_VALUES = [
 export type SmartStatus = (typeof SMART_STATUS_VALUES)[number];
 
 export const CHIP_SMART_STATUS_VALUES = [
-  ...SMART_STATUS_VALUES,
+  "Intake Needed",
   "Pending",
-  "Pending - Concurrence",
-  "Pending - Approval",
-  "Pending - Disapproval",
+  "Pending RAI",
+  "Pending Concurrence",
+  "Pending Approval",
+  "Pending Disapproval",
+  "Approved",
+  "Disapproved",
+  "Withdrawn",
 ] as const;
 
 export type ChipSmartStatus = (typeof CHIP_SMART_STATUS_VALUES)[number];
@@ -31,21 +35,14 @@ export interface SmartStatusMapping {
   secondClock?: boolean;
 }
 
-// CHIP uses the shared MSP event contract, but keeps an explicit crosswalk so
-// its lifecycle can be reviewed independently of Medicaid's display names.
+// CHIP has one review clock, so RAI response dates must never imply a second clock.
 const CHIP_STATUS_CROSSWALK: Record<ChipSmartStatus, SmartStatusMapping> = {
   "Intake Needed": { seatoolStatus: SEATOOL_STATUS.SUBMITTED, secondClock: false },
-  // CHIP's generic Pending uses existing RAI dates to determine the clock.
-  Pending: { seatoolStatus: SEATOOL_STATUS.PENDING },
-  "Pending - First Clock": { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: false },
+  Pending: { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: false },
   "Pending RAI": { seatoolStatus: SEATOOL_STATUS.PENDING_RAI, secondClock: false },
-  "Pending - Second Clock": { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: true },
-  "Pending Concurrence": { seatoolStatus: SEATOOL_STATUS.PENDING_CONCURRENCE },
-  "Pending - Concurrence": { seatoolStatus: SEATOOL_STATUS.PENDING_CONCURRENCE },
-  "Pending Approval": { seatoolStatus: SEATOOL_STATUS.PENDING_APPROVAL },
-  "Pending - Approval": { seatoolStatus: SEATOOL_STATUS.PENDING_APPROVAL },
-  "Pending Disapproval": { seatoolStatus: SEATOOL_STATUS.PENDING_DISAPPROVAL },
-  "Pending - Disapproval": { seatoolStatus: SEATOOL_STATUS.PENDING_DISAPPROVAL },
+  "Pending Concurrence": { seatoolStatus: SEATOOL_STATUS.PENDING_CONCURRENCE, secondClock: false },
+  "Pending Approval": { seatoolStatus: SEATOOL_STATUS.PENDING_APPROVAL, secondClock: false },
+  "Pending Disapproval": { seatoolStatus: SEATOOL_STATUS.PENDING_DISAPPROVAL, secondClock: false },
   Approved: { seatoolStatus: SEATOOL_STATUS.APPROVED, secondClock: false },
   Disapproved: { seatoolStatus: SEATOOL_STATUS.DISAPPROVED, secondClock: false },
   Withdrawn: { seatoolStatus: SEATOOL_STATUS.WITHDRAWN, secondClock: false },
