@@ -202,8 +202,11 @@ const CentraFields = ({
         name="proposedEffectiveDate"
         render={({ field }) => (
           <FormItem className="max-w-md">
-            <FormLabel className="text-lg font-semibold block" data-testid="submission-date-label">
-              Submission Date <RequiredIndicator />
+            <FormLabel
+              className="text-lg font-semibold block"
+              data-testid="proposedEffectiveDate-label"
+            >
+              Proposed Effective Date <RequiredIndicator />
             </FormLabel>
             <FormControl>
               <DatePicker
@@ -212,7 +215,7 @@ const CentraFields = ({
                   field.onChange(date.getTime());
                 }}
                 date={field.value ? new Date(field.value) : undefined}
-                dataTestId="submissionDate"
+                dataTestId="proposedEffectiveDate"
               />
             </FormControl>
             <FormMessage />

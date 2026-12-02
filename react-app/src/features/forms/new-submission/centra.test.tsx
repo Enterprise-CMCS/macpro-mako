@@ -105,7 +105,7 @@ describe("Centra form", () => {
       expect(screen.getByRole("combobox", { name: "State" })).toHaveTextContent("Maryland (MD)");
     });
 
-    await userEvent.click(screen.getByTestId("submissionDate-datepicker"));
+    await userEvent.click(screen.getByTestId("proposedEffectiveDate-datepicker"));
     await userEvent.keyboard("{Enter}");
     expect(screen.getByTestId("submit-action-form")).toBeDisabled();
 

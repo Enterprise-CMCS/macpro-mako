@@ -62,10 +62,12 @@ const selectState = async (page: Page, label: string) => {
   await page.getByRole("option", { name: label }).click();
 };
 
-const pickSubmissionDate = async (page: Page) => {
-  await page.getByTestId("submissionDate-datepicker").click();
+const pickProposedEffectiveDate = async (page: Page) => {
+  await page.getByTestId("proposedEffectiveDate-datepicker").click();
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("submissionDate-datepicker")).not.toContainText("Pick a date");
+  await expect(page.getByTestId("proposedEffectiveDate-datepicker")).not.toContainText(
+    "Pick a date",
+  );
 };
 
 const uploadSlot = async (page: Page, slot: "ceTemplate" | "other", filePath: string) => {
@@ -109,7 +111,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await selectState(page, "Maryland (MD)");
       await page.locator("#ce-submission-id").fill("MD-CE-26-101");
       await expect(page.locator("#ce-submission-id")).toHaveValue("MD-CE-26-101");
-      await pickSubmissionDate(page);
+      await pickProposedEffectiveDate(page);
       await uploadSlot(page, "ceTemplate", templatePdf);
       await uploadSlot(page, "other", supportingDocx);
       await uploadSlot(page, "other", evidencePng);
@@ -152,7 +154,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
 
       await expect(page.locator("#ce-submission-id")).toHaveValue("MD-CE-26-210");
       await selectRequestType(page, CE_HARDSHIP_KIND_LABELS.CE_SADE);
-      await pickSubmissionDate(page);
+      await pickProposedEffectiveDate(page);
       await uploadSlot(page, "ceTemplate", templatePdf);
       await expect(page.getByTestId("submit-action-form")).toBeDisabled();
       await page.locator("#additional-info").fill("Draft continue hardship note");
@@ -223,7 +225,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await page.goto("/details/CE_HARDSHIP_EXCEPTION/MD-CE-26-001"); // pragma: allowlist secret
       await expect(page.getByText("CE Hardship Exception", { exact: true })).toBeVisible();
       await expect(page.getByText(CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT)).toBeVisible();
-      await expect(page.getByText("Submission Date", { exact: true })).toBeVisible();
+      await expect(page.getByText("Proposed Effective Date", { exact: true })).toBeVisible();
       await expect(
         page.getByText(
           "Community Engagement Short-Term Hardship Exception Submitted By Riley Quinn",
@@ -289,7 +291,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await openCentraForm(page);
       await selectRequestType(page, CE_HARDSHIP_KIND_LABELS.CE_NEA);
       await page.locator("#ce-submission-id").fill("MD-CE-26-301");
-      await pickSubmissionDate(page);
+      await pickProposedEffectiveDate(page);
       await expect(page.getByTestId("submit-action-form")).toBeDisabled();
 
       await page.getByTestId("ceTemplate-upload").setInputFiles(invalidZip);
@@ -357,7 +359,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await openCentraForm(page);
       await selectRequestType(page, CE_HARDSHIP_KIND_LABELS.CE_SADE);
       await page.locator("#ce-submission-id").fill("MD-CE-26-500");
-      await pickSubmissionDate(page);
+      await pickProposedEffectiveDate(page);
       await uploadSlot(page, "ceTemplate", templatePdf);
       await page.locator("#additional-info").fill("Triggering a mocked 500");
       await expect(page.getByTestId("submit-action-form")).toBeEnabled();

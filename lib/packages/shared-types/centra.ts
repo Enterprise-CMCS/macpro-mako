@@ -66,7 +66,7 @@ export interface CeRecordSubmitted {
   state: string;
   authority: typeof CE_HARDSHIP_EXCEPTION_AUTHORITY;
   hardshipKind: CeHardshipKindCode;
-  /** Submission Date, epoch milliseconds. */
+  /** Proposed Effective Date, epoch milliseconds. */
   proposedEffectiveDate: number;
   /** Required. Non-whitespace, at most 4,000 characters. */
   additionalInformation: string;

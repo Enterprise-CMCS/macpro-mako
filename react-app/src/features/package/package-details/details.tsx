@@ -13,12 +13,10 @@ import { OneMacUser } from "@/api/useGetUser";
 import { BLANK_VALUE } from "@/consts";
 import { convertStateAbbrToFullName } from "@/utils";
 import {
-  formatCentraSubmissionDate,
   formatHardshipKindLabel,
   formatPackageAuthorityLabel,
   isCeHardshipException,
   readCentraHardshipKind,
-  readCentraSubmissionDate,
 } from "@/utils/centra";
 
 type ReviewTeamListProps = {
@@ -239,14 +237,8 @@ export const getApprovedAndEffectiveDetails: GetLabelAndValueFromSubmission = (s
     canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
   },
   {
-    label: isCeHardshipException(submission.authority)
-      ? "Submission Date"
-      : "Proposed Effective Date",
+    label: "Proposed Effective Date",
     value: (() => {
-      if (isCeHardshipException(submission.authority)) {
-        return formatCentraSubmissionDate(readCentraSubmissionDate(submission));
-      }
-
       const proposedDateFromDraftData = submission.draft?.data?.proposedEffectiveDate;
       const draftDateValue =
         typeof proposedDateFromDraftData === "string" ||
