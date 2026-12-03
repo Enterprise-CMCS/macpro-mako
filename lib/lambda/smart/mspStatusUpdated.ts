@@ -17,7 +17,7 @@ import {
   smartDate,
 } from "./smartEventHelpers";
 import { getSmartPackageDetailSnapshotUpdates } from "./smartPackageDetailSnapshots";
-import { CHIP_SMART_STATUS_VALUES, mapSmartStatus } from "./smartStatus";
+import { CHIP_SMART_STATUS_VALUES, mapSmartStatus, SMART_STATUS_VALUES } from "./smartStatus";
 import { getSmartTypeUpdates, smartTypeSelectionSchema } from "./smartTypeSelections";
 
 const smartRaiDate = z.union([smartDate, z.literal("-- --")]);
@@ -31,9 +31,8 @@ const smartRaiSchema = z
   })
   .passthrough();
 
-const smartStatusUpdatedSchema = z
+const smartStatusUpdatedBaseSchema = z
   .object({
-    authority: z.enum(["Medicaid SPA", "CHIP SPA"]),
     correlationId: z.string().trim(),
     createdAt: isoDateTime,
     description: z.string().nullish(),
@@ -42,13 +41,23 @@ const smartStatusUpdatedSchema = z
     origin: z.literal("SMART"),
     rai: smartRaiSchema.nullish(),
     spaWaiverId: requiredString,
-    status: z.enum(CHIP_SMART_STATUS_VALUES),
     statusChangedAt: isoDateTime,
     statusDate: calendarDate,
     subject: z.string().nullish(),
     typeSelections: z.array(smartTypeSelectionSchema).nullish(),
   })
   .passthrough();
+
+const smartStatusUpdatedSchema = z.discriminatedUnion("authority", [
+  smartStatusUpdatedBaseSchema.extend({
+    authority: z.literal("Medicaid SPA"),
+    status: z.enum(SMART_STATUS_VALUES),
+  }),
+  smartStatusUpdatedBaseSchema.extend({
+    authority: z.literal("CHIP SPA"),
+    status: z.enum(CHIP_SMART_STATUS_VALUES),
+  }),
+]);
 
 type SmartStatusUpdatedEvent = z.infer<typeof smartStatusUpdatedSchema>;
 
