@@ -39,11 +39,37 @@ install_all_dependencies() {
 	if [ -n "${CI:-}" ]; then
 		frozen=(--frozen-lockfile)
 	fi
-	bun install "${frozen[@]}"
-	(
-		cd lib/attachment-archive
-		bun install "${frozen[@]}"
-	)
+
+	# Explicit returns: this function is invoked from `if` in CI, which
+	# disables `set -e` for the whole call.
+	install_once() {
+		bun install "${frozen[@]}" || return 1
+		(
+			cd lib/attachment-archive
+			bun install "${frozen[@]}"
+		) || return 1
+	}
+
+	if [ -z "${CI:-}" ]; then
+		install_once
+		return
+	fi
+
+	# A stalled npm manifest request burns Bun's 5-minute timeout, then fails
+	# with "No version matching ... (but package exists)" for packages that are
+	# published. Clear the cache so a partial manifest is not reused.
+	local attempt max_attempts=3
+	for attempt in 1 2 3; do
+		if install_once; then
+			return 0
+		fi
+		if [ "$attempt" -eq "$max_attempts" ]; then
+			echo "bun install failed after ${max_attempts} attempts" >&2
+			return 1
+		fi
+		echo "bun install failed (attempt ${attempt}/${max_attempts}); clearing the Bun install cache and retrying" >&2
+		bun pm cache rm
+	done
 }
 
 ensure_dependencies_installed() {
