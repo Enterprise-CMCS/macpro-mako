@@ -5,7 +5,7 @@ Five trusted journey specs run in two tiers:
 | Tier | What it hits | When it runs | Blocks merges? |
 | --- | --- | --- | --- |
 | **Mocked** | Vite on `:5000` + `@msw/playwright` stateful backend | Every push (`.github/workflows/e2e.yml`, 2 shards) | Yes (required check once enabled) |
-| **Deployed** | Stage CloudFront app; only third-party hosts mocked | Post-deploy in `.github/workflows/deploy.yml` | Not yet (`continue-on-error: true`) |
+| **Deployed** | Stage CloudFront app; only third-party hosts mocked | Post-deploy in `.github/workflows/deploy.yml` | Not yet (run step `continue-on-error: true`) |
 
 ## Layout
 
@@ -67,7 +67,7 @@ A test is **flaky** when it fails once and then passes on its single CI retry (J
 
 ## Deployed-tier exit criterion
 
-The deploy workflow e2e job stays `continue-on-error: true` until **main has 10 consecutive green deployed runs**. After that, remove `continue-on-error` so deployed failures surface.
+The deploy workflow keeps the e2e **run step** on `continue-on-error: true` (so the job check stays green) until **main has 10 consecutive green deployed runs**. After that, remove step `continue-on-error` so deployed failures fail the job. Fresh submissions stay in `Submitted` until SEA Tool intake, so withdraw is covered on mocked and only when Package Actions exposes it on deployed.
 
 ## Reports
 

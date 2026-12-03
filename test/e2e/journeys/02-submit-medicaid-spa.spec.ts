@@ -30,7 +30,10 @@ test.describe("Submit Medicaid SPA", () => {
     await page.getByRole("link", { name: /All Other Medicaid SPA Submissions/i }).click();
     await expect(page.getByRole("heading", { name: /Medicaid SPA Details/i })).toBeVisible();
 
-    await page.getByRole("textbox", { name: /SPA ID/i }).fill(spaId);
+    const spaIdField = page.getByRole("textbox", { name: /SPA ID/i });
+    await spaIdField.fill(spaId);
+    // Trigger async id / schema validation used by formState.isValid.
+    await spaIdField.blur();
 
     await page.getByTestId("proposedEffectiveDate-datepicker").click();
     // Pick a day in the visible calendar month.
@@ -41,7 +44,9 @@ test.describe("Submit Medicaid SPA", () => {
     await expect(page.getByText("cms-179.pdf")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("spa-pages.pdf")).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByTestId("submit-action-form")).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByTestId("submit-action-form")).toBeEnabled({
+      timeout: isDeployed ? 90_000 : 30_000,
+    });
     await page.getByTestId("submit-action-form").click();
 
     await expect(page.getByTestId("banner-header")).toHaveText(/Package submitted/i, {

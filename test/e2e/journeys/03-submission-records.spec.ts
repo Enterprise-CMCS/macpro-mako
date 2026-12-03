@@ -19,10 +19,14 @@ test.describe("Submission records", () => {
       name: /Search by Package ID, CPOC Name, or Submitter Name/i,
     });
     await search.fill(pkg.id);
-    // Dashboard search is debounced (~750ms).
-    await expect(page.getByRole("link", { name: pkg.id })).toBeVisible({ timeout: 15_000 });
+    // Dashboard search is debounced (~750ms); OpenSearch lag is higher on deployed.
+    const packageLink = page.getByRole("link", { name: pkg.id });
+    await expect(packageLink).toBeVisible({ timeout: isDeployed ? 60_000 : 15_000 });
 
-    await page.getByRole("link", { name: pkg.id }).click();
+    await Promise.all([
+      page.waitForURL(/\/details\//, { timeout: isDeployed ? 60_000 : 30_000 }),
+      packageLink.click(),
+    ]);
 
     await expect(page.getByRole("heading", { name: /Medicaid SPA Package Details/i })).toBeVisible({
       timeout: 30_000,

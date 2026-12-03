@@ -36,10 +36,19 @@ test.describe("Package actions", () => {
       }
     }
 
-    await expect(page.getByRole("link", { name: /Withdraw Package/i })).toBeVisible({
-      timeout: 15_000,
-    });
-    await page.getByRole("link", { name: /Withdraw Package/i }).click();
+    // Fresh OneMAC submissions stay in Submitted (placeholder) until SEA Tool intake.
+    // Withdraw Package is intentionally unavailable in that status — cover withdraw on
+    // mocked (PENDING) and only when actions are present on deployed.
+    const withdrawLink = page.getByRole("link", { name: /Withdraw Package/i });
+    const noActions = page.getByText(/No actions are currently available for this submission/i);
+    await expect(withdrawLink.or(noActions)).toBeVisible({ timeout: 30_000 });
+
+    if (await noActions.isVisible()) {
+      expect(isDeployed, "Mocked packages must expose Withdraw Package").toBe(true);
+      return;
+    }
+
+    await withdrawLink.click();
     await expect(page.getByRole("heading", { name: /Withdraw Medicaid SPA/i })).toBeVisible();
 
     await page
