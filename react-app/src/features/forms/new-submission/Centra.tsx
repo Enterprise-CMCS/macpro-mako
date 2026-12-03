@@ -12,7 +12,6 @@ import {
 import {
   ActionForm,
   ActionFormFieldsArg,
-  DatePicker,
   FormControl,
   FormDescription,
   FormField,
@@ -130,31 +129,6 @@ const CentraFields = ({
               />
             </FormControl>
             <FormMessage announceOn={field.value} />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
-        name="proposedEffectiveDate"
-        render={({ field }) => (
-          <FormItem className="max-w-md">
-            <FormLabel
-              className="text-lg font-semibold block"
-              data-testid="proposedEffectiveDate-label"
-            >
-              Proposed Effective Date <RequiredIndicator />
-            </FormLabel>
-            <FormControl>
-              <DatePicker
-                onChange={(date) => {
-                  if (!date) return;
-                  field.onChange(date.getTime());
-                }}
-                date={field.value ? new Date(field.value) : undefined}
-                dataTestId="proposedEffectiveDate"
-              />
-            </FormControl>
-            <FormMessage />
           </FormItem>
         )}
       />

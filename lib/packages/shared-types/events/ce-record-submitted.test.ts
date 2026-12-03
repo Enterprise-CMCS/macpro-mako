@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CE_ADDITIONAL_INFORMATION_MAX_LENGTH } from "../centra";
 import { baseSchema, schema } from "./ce-record-submitted";
-import {
-  CE_PROPOSED_EFFECTIVE_DATE,
-  CE_TIMESTAMP,
-  ceRecordInput,
-  expectRecordContract,
-} from "./ce-test-fixtures";
+import { CE_TIMESTAMP, ceRecordInput, expectRecordContract } from "./ce-test-fixtures";
 
 describe("ce-record-submitted schema", () => {
   it("parses a contract payload and fills OneMAC defaults", () => {
@@ -21,7 +16,6 @@ describe("ce-record-submitted schema", () => {
       state: "MD",
       authority: "CE_HARDSHIP_EXCEPTION",
       hardshipKind: "CE_UNEMPLOYMENT",
-      proposedEffectiveDate: CE_PROPOSED_EFFECTIVE_DATE,
       additionalInformation: "High unemployment attestation for MD counties.",
       submitterName: "Alex Rivera",
       submitterEmail: "alex.rivera@maryland.gov",

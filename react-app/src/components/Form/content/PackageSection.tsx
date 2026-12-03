@@ -4,11 +4,9 @@ import { AuthorityUnion, CE_HARDSHIP_EXCEPTION_LABEL } from "shared-types";
 import { useGetItem } from "@/api";
 import { BLANK_VALUE } from "@/consts";
 import {
-  formatCentraSubmissionDate,
   formatHardshipKindLabel,
   isCeHardshipException,
   readCentraHardshipKind,
-  readCentraSubmissionDate,
 } from "@/utils/centra";
 
 export const getIdLabel = (authority: AuthorityUnion) => {
@@ -61,22 +59,12 @@ export const PackageSection = () => {
         <p className="text-xl">{getAuthorityLabel(authority)}</p>
       </div>
       {isCentra && (
-        <>
-          <div>
-            <p className="font-bold">Request Type</p>
-            <p className="text-xl">
-              {formatHardshipKindLabel(submission ? readCentraHardshipKind(submission) : undefined)}
-            </p>
-          </div>
-          <div>
-            <p className="font-bold">Submission Date</p>
-            <p className="text-xl">
-              {formatCentraSubmissionDate(
-                submission ? readCentraSubmissionDate(submission) : undefined,
-              )}
-            </p>
-          </div>
-        </>
+        <div>
+          <p className="font-bold">Request Type</p>
+          <p className="text-xl">
+            {formatHardshipKindLabel(submission ? readCentraHardshipKind(submission) : undefined)}
+          </p>
+        </div>
       )}
     </section>
   );

@@ -11,7 +11,7 @@ describe("PackageSection", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows CEntra submission id, authority, request type, and submission date", async () => {
+  it("shows CEntra submission id, authority, and request type", async () => {
     vi.spyOn(api, "useGetItem").mockReturnValue({
       data: {
         _id: "MD-CE-26-001",
@@ -20,7 +20,6 @@ describe("PackageSection", () => {
           id: "MD-CE-26-001",
           authority: "CE_HARDSHIP_EXCEPTION",
           hardshipKind: "CE_SADE",
-          proposedDate: 1774396800000,
         },
       },
     } as ReturnType<typeof api.useGetItem>);
@@ -36,11 +35,10 @@ describe("PackageSection", () => {
     expect(screen.getByText("CE Hardship Exception")).toBeInTheDocument();
     expect(screen.getByText("Request Type")).toBeInTheDocument();
     expect(screen.getByText("Stafford Act Disaster and Emergency Requests")).toBeInTheDocument();
-    expect(screen.getByText("Submission Date")).toBeInTheDocument();
-    expect(screen.getByText("March 25, 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Submission Date")).not.toBeInTheDocument();
   });
 
-  it("reads a CEntra draft request type and submission date", async () => {
+  it("reads a CEntra draft request type", async () => {
     vi.spyOn(api, "useGetItem").mockReturnValue({
       data: {
         _id: "MD-CE-26-002",
@@ -52,7 +50,6 @@ describe("PackageSection", () => {
             savedAt: "2026-03-06T00:00:00.000Z",
             data: {
               hardshipKind: "CE_UNEMPLOYMENT",
-              proposedEffectiveDate: 1774396800000,
             },
           },
         },
@@ -66,7 +63,6 @@ describe("PackageSection", () => {
     );
 
     expect(screen.getByText("High Unemployment Requests")).toBeInTheDocument();
-    expect(screen.getByText("March 25, 2026")).toBeInTheDocument();
   });
 
   it("keeps the Medicaid SPA summary", async () => {

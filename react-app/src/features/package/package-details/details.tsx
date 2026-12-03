@@ -249,7 +249,7 @@ export const getApprovedAndEffectiveDetails: GetLabelAndValueFromSubmission = (s
 
       return effectiveDate ? formatDateToUTC(effectiveDate) : "-- --";
     })(),
-    canView: submission.actionType !== "Extend",
+    canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
   },
   {
     label: "Approved Effective Date",

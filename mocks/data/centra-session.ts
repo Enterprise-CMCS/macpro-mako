@@ -32,7 +32,6 @@ export type CentraSubmitBody = {
   state?: string;
   authority?: string;
   hardshipKind?: string;
-  proposedEffectiveDate?: number;
   additionalInformation?: string | null;
   attachments?: {
     ceTemplate?: AttachmentSlot;
@@ -183,10 +182,8 @@ const submittedRecord = (
   submitterName: string,
   submitterEmail: string,
   timestamp: number,
-  proposedDate: number,
 ): TestItemResult => {
   const iso = new Date(timestamp).toISOString();
-  const proposedIso = new Date(proposedDate).toISOString();
   const attachments = [
     ...flattenFiles("Short-Term Hardship Request", templateFiles),
     ...flattenFiles("Other Supporting Documentation", otherFiles),
@@ -210,7 +207,6 @@ const submittedRecord = (
       submitterName,
       submitterEmail,
       submissionDate: iso,
-      proposedDate: proposedIso,
       makoChangedDate: iso,
       changedDate: iso,
       additionalInformation,
@@ -252,7 +248,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     "Riley Quinn",
     "riley.quinn@example.com",
     SUBMITTED_MS,
-    SUBMITTED_MS,
   );
   const stafford = submittedRecord(
     "MD-CE-26-002",
@@ -263,7 +258,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     "Riley Quinn",
     "riley.quinn@example.com",
     SUBMITTED_MS,
-    SUBMITTED_MS,
   );
   const emergencies = submittedRecord(
     "MD-CE-26-003",
@@ -273,7 +267,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     [],
     "Riley Quinn",
     "riley.quinn@example.com",
-    SUBMITTED_MS,
     SUBMITTED_MS,
   );
 
@@ -469,8 +462,6 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
     return next;
   }
 
-  const proposedDate =
-    typeof body.proposedEffectiveDate === "number" ? body.proposedEffectiveDate : timestamp;
   const record = submittedRecord(
     id,
     body.hardshipKind || "CE_UNEMPLOYMENT",
@@ -480,7 +471,6 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
     submitterName,
     submitterEmail,
     timestamp,
-    proposedDate,
   );
   persistItem(id, record);
   return record;

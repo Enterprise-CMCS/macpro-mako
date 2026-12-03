@@ -26,7 +26,6 @@ const recordInput = (overrides: Record<string, unknown> = {}) => ({
   id: "MD-CE-26-001",
   state: "MD",
   hardshipKind: "CE_UNEMPLOYMENT",
-  proposedEffectiveDate: 1762400000000,
   additionalInformation: "High unemployment attestation for MD counties.",
   attachments: {
     ceTemplate: { files: [file] },

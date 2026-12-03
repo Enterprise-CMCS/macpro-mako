@@ -82,7 +82,6 @@ function centraKafkaRecord(
       additionalInformation: subsequent
         ? "Labor table added."
         : "High unemployment attestation for MD counties.",
-      ...(subsequent ? {} : { proposedEffectiveDate: 1762400000000 }),
       origin: "mako",
       submitterName: "Alex Rivera",
       submitterEmail: "alex.rivera@maryland.gov",
@@ -431,7 +430,6 @@ describe("insertOneMacRecordsFromKafkaIntoMako", () => {
           seatoolStatus: SEATOOL_STATUS.SUBMITTED,
           stateStatus: "Submitted",
           cmsStatus: "Submitted - Intake Needed",
-          proposedDate: 1762400000000,
           state: "MD",
         }),
       ]);

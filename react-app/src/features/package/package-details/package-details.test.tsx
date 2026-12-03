@@ -325,7 +325,7 @@ describe("package details", () => {
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
   });
 
-  it("shows CEntra authority, request type, and proposed effective date", async () => {
+  it("shows CEntra authority and request type", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 
     await setup({
@@ -340,8 +340,6 @@ describe("package details", () => {
     expect(screen.getByText("CE Hardship Exception Package Details")).toBeInTheDocument();
     expect(screen.getByText("CE Hardship Exception")).toBeInTheDocument();
     expect(screen.getByText("High Unemployment Requests")).toBeInTheDocument();
-    expect(screen.getByText("Proposed Effective Date")).toBeInTheDocument();
-    expect(screen.getByText("March 25, 2026")).toBeInTheDocument();
     expect(screen.queryByText("Submission Date")).not.toBeInTheDocument();
     expect(screen.queryByText("CE_HARDSHIP_EXCEPTION")).not.toBeInTheDocument();
     expect(screen.queryByText("Formal RAI Response Date")).not.toBeInTheDocument();
@@ -350,7 +348,7 @@ describe("package details", () => {
     expect(screen.queryByText("CPOC")).not.toBeInTheDocument();
   });
 
-  it("shows CEntra draft request type and proposed effective date from saved draft data", async () => {
+  it("shows CEntra draft request type from saved draft data", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 
     await setup({
@@ -368,14 +366,11 @@ describe("package details", () => {
         createdByName: "Original Draft Creator",
         data: {
           hardshipKind: "CE_SADE",
-          proposedEffectiveDate: 1774396800000,
         },
       },
     } as unknown as opensearch.main.Document);
 
     expect(screen.getByText("Stafford Act Disaster and Emergency Requests")).toBeInTheDocument();
-    expect(screen.getByText("Proposed Effective Date")).toBeInTheDocument();
-    expect(screen.getByText("March 25, 2026")).toBeInTheDocument();
     expect(screen.getByText("Created By")).toBeInTheDocument();
   });
 });

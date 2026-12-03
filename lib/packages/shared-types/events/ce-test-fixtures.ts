@@ -1,7 +1,6 @@
 import type { CeRecordSubmitted, CeSubsequentDocuments } from "../centra";
 
 export const CE_TIMESTAMP = 1762452000000;
-export const CE_PROPOSED_EFFECTIVE_DATE = 1762400000000;
 
 export function ceFile(filename: string, key: string) {
   return {
@@ -18,7 +17,6 @@ export function ceRecordInput(overrides: Record<string, unknown> = {}): Record<s
     id: "MD-CE-26-001",
     state: "MD",
     hardshipKind: "CE_UNEMPLOYMENT",
-    proposedEffectiveDate: CE_PROPOSED_EFFECTIVE_DATE,
     additionalInformation: "High unemployment attestation for MD counties.",
     attachments: {
       ceTemplate: {

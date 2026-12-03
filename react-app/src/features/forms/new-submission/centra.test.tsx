@@ -83,8 +83,6 @@ describe("Centra form", () => {
     await userEvent.clear(idInput);
     await userEvent.type(idInput, "MD-CE-26-101");
 
-    await userEvent.click(screen.getByTestId("proposedEffectiveDate-datepicker"));
-    await userEvent.keyboard("{Enter}");
     expect(screen.getByTestId("submit-action-form")).toBeDisabled();
 
     await upload("ceTemplate");

@@ -54,7 +54,6 @@ function centraChangelogRecord() {
     operationType: "CE_RECORD_SUBMITTED",
     authority: "CE_HARDSHIP_EXCEPTION",
     hardshipKind: "CE_UNEMPLOYMENT",
-    proposedEffectiveDate: 1762400000000,
     additionalInformation: "High unemployment attestation for MD counties.",
     origin: "mako",
     submitterName: "Alex Rivera",
