@@ -68,8 +68,7 @@ export interface CeRecordSubmitted {
   hardshipKind: CeHardshipKindCode;
   /** Proposed Effective Date, epoch milliseconds. */
   proposedEffectiveDate: number;
-  /** Required. Non-whitespace, at most 4,000 characters. */
-  additionalInformation: string;
+  additionalInformation: string | null;
   submitterName: string;
   submitterEmail: string;
   timestamp: number;

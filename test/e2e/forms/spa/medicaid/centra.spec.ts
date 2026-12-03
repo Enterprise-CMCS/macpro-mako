@@ -150,8 +150,6 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await selectRequestType(page, CE_HARDSHIP_KIND_LABELS.CE_SADE);
       await pickProposedEffectiveDate(page);
       await uploadSlot(page, "ceTemplate", templatePdf);
-      await expect(page.getByTestId("submit-action-form")).toBeDisabled();
-      await page.locator("#additional-info").fill("Draft continue hardship note");
       await expect(page.getByTestId("submit-action-form")).toBeEnabled();
       await page.getByTestId("submit-action-form").click();
       await expect(page.getByTestId("banner-header")).toHaveText(

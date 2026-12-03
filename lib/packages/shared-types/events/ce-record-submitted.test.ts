@@ -111,15 +111,14 @@ describe("ce-record-submitted schema", () => {
     );
   });
 
-  it("requires non-whitespace additional information and rejects over 4,000 characters", () => {
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: "   " })).success).toBe(false);
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: "" })).success).toBe(false);
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: null })).success).toBe(false);
-
-    const trimmed = schema.parse(
-      ceRecordInput({ additionalInformation: "  County unemployment rates attached.  " }),
-    );
-    expect(trimmed.additionalInformation).toBe("County unemployment rates attached.");
+  it("accepts empty additional information and rejects over 4,000 characters", () => {
+    expect(schema.safeParse(ceRecordInput({ additionalInformation: "" })).success).toBe(true);
+    expect(
+      schema.parse(ceRecordInput({ additionalInformation: null })).additionalInformation,
+    ).toBeNull();
+    expect(
+      schema.parse(ceRecordInput({ additionalInformation: undefined })).additionalInformation,
+    ).toBeNull();
 
     const tooLong = schema.safeParse(
       ceRecordInput({

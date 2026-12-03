@@ -75,11 +75,9 @@ describe("Centra form", () => {
     expect(screen.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
   });
 
-  test("requires additional information before enabling Save & Submit", async () => {
+  test("enables Save & Submit without additional information", async () => {
     expect(screen.getByTestId("additional-info")).toHaveTextContent("Additional Information");
-    expect(screen.getByTestId("additional-info").querySelector(".text-red-600")).toHaveTextContent(
-      "*",
-    );
+    expect(screen.getByTestId("additional-info").querySelector(".text-red-600")).toBeNull();
 
     const idInput = screen.getByLabelText(/Submission ID/);
     await userEvent.clear(idInput);
@@ -90,21 +88,6 @@ describe("Centra form", () => {
     expect(screen.getByTestId("submit-action-form")).toBeDisabled();
 
     await upload("ceTemplate");
-    expect(screen.getByTestId("submit-action-form")).toBeDisabled();
-
-    await userEvent.type(
-      screen.getByLabelText(/Add anything else you would like to share with CMS/),
-      "   ",
-    );
-    expect(screen.getByTestId("submit-action-form")).toBeDisabled();
-
-    await userEvent.clear(
-      screen.getByLabelText(/Add anything else you would like to share with CMS/),
-    );
-    await userEvent.type(
-      screen.getByLabelText(/Add anything else you would like to share with CMS/),
-      "County unemployment rates attached.",
-    );
 
     await waitFor(() => expect(screen.getByTestId("submit-action-form")).toBeEnabled());
     expect(screen.getByTestId("submit-action-form")).toHaveTextContent("Save & Submit");
