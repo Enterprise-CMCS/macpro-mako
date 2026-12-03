@@ -976,20 +976,9 @@ export const ActionForm = <Schema extends SchemaWithEnforcableProps>({
       }
 
       // New-submission routes (e.g. CEntra) have no :authority/:id route params.
-      // Prefer submitted form values so post-submit navigation can open package details
-      // instead of an unmatched path or a dashboard revalidation race.
       const resolvedId =
         id ?? (typeof formData.id === "string" && formData.id.trim() ? formData.id : undefined);
-      const resolvedAuthority = (authority ??
-        (typeof formData.authority === "string" && formData.authority.trim()
-          ? formData.authority
-          : undefined)) as Authority | undefined;
-      const formOrigins =
-        !authority && resolvedId && resolvedAuthority
-          ? {
-              pathname: `/details/${encodeURIComponent(resolvedAuthority)}/${encodeURIComponent(resolvedId)}`,
-            }
-          : getFormOrigin({ authority: resolvedAuthority, id: resolvedId });
+      const formOrigins = getFormOrigin({ authority, id });
 
       banner({
         ...bannerPostSubmission,
