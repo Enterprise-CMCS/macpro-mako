@@ -41,7 +41,7 @@
 - Submission flows (`lib/lambda/submit/*`) generate payloads, handle missing attachments, and publish Kafka events; update flows live under `lib/lambda/update/*`.
 - Kafka sink processors (`sinkMain.ts`, `sinkChangelog.ts`, etc.) and maintenance jobs (`runReindex.ts`, `setupIndex.ts`) share middleware in `lib/lambda/middleware/` for auth, permissions, and normalization.
 - Unit tests for each handler sit beside the source (e.g., `getAttachmentUrl.test.ts`); run `./run test --run lib/lambda` or `bun run build && bun run lint` before deploying backend changes.
-- When adding a new Lambda function, also add its entry to `.github/skills/splunk/references/source-mapping.md` so Splunk log searches can locate it.
+- When adding a new Lambda function, also add its entry to `.agents/skills/splunk/references/source-mapping.md` so Splunk log searches can locate it.
 
 ## Build, Test, and Development Commands
 
@@ -65,7 +65,9 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 ### Testing
 
 - `./run test` — execute Vitest suites; add `--coverage`, `--ui`, or `--storybook` for alternate modes. Use `--run` to disable watch mode. Support file filtering: `./run test --run getReportUrl` or `./run test --run lib/lambda/specific.test.ts` (storybook mode prebuilds the UI and installs Playwright binaries).
-- `AGENT_MODE=mocked ./run e2e [--ui]` — run Playwright E2E specs; the CLI installs browser deps before invoking the proper Bun script.
+- `./run e2e` — mocked Playwright journeys (no AWS); pass `--ui`, `--shard`, `--grep`, `--run-agents`, `--test-list[-invert]`.
+- `./run e2e --deployed [--stage]` — deployed-tier journeys against the stage app; requires AWS credentials and sets `E2E_BASE_URL` from SSM.
+- Journey authoring: planner → `test/specs/*.md`, generator → `test/e2e/journeys/`; heal locally only; commit `page.perform` caches so CI can replay with `runAgents: 'none'`. See `test/README.md`.
 - `bun run lint` / `bun run format:check` — enforce ESLint and Prettier; prefer `bun run format:write` when you need to apply fixes.
 
 ### Documentation and support tooling
@@ -90,7 +92,7 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 
 - Place unit tests as `*.test.ts(x)` beside source; rely on MSW fixtures in `mocks/` to isolate network calls.
 - Use `./run test --storybook` for visual and axe coverage; update snapshots only after confirming UI changes.
-- Playwright specs live in `test/e2e`; capture failing artifacts from `playwright-report/` when filing issues.
+- Playwright journeys live in `test/e2e/journeys`; capture failing artifacts from `test/playwright-reports/` or blob/HTML CI artifacts when filing issues.
 
 ## Commit & Pull Request Guidelines
 
@@ -109,9 +111,22 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 - Store secrets outside the repo; export `AGENT_MODE`, `STAGE_NAME`, and AWS credentials through your shell profile.
 - Validate infrastructure with `bun run cdk synth` prior to review and ensure IAM boundaries remain intact.
 
-## Agent Skills
+## Agents
 
-- Repo-committed agent skills live under `.agents/skills/` so any agent (Cursor, Codex, Claude, etc.) can use them. Each skill is a directory with a `SKILL.md`; shared helpers/references for a suite live in a sibling `_`-prefixed folder (no `SKILL.md`).
+Canonical, provider-neutral agent material lives under `.agents/`:
+
+```text
+.agents/
+  agents/     # custom agents (e.g. Playwright planner, generator, healer)
+  skills/     # skills (onemac-admin-*, splunk, …)
+  mcp.json    # shared MCP server definitions
+```
+
+Read those paths directly. Do not look for committed copies under `.cursor`, `.claude`, `.codex`, or `.github/skills` — those directories are local/untracked wiring only.
+
+### Skills
+
+- Each skill is a directory with a `SKILL.md`; shared helpers/references for a suite live in a sibling `_`-prefixed folder (no `SKILL.md`).
 - The `onemac-admin-*` suite performs production admin changes from a Jira ticket by invoking the three manual admin Lambdas (`updatePackage`, `submitNOSO`, `submitSplitSPA`). Each gathers values from the ticket (asking for gaps), shows the exact payload, requires a verbatim `Is it okay?` confirmation, invokes via `.agents/skills/_onemac-admin-common/scripts/invoke-admin-lambda.sh` (uses the production OneMAC profile from the `ONEMAC_ADMIN_PROFILE` env var or an explicit `--profile`, else the AWS default profile), handles the delete-first collision fix, and drafts the SEATool-save ticket comment for approval. Shared flow: `.agents/skills/_onemac-admin-common/references/workflow.md`.
   - `onemac-admin-update-id` — change/renumber a package id (delete-first when the target id exists).
   - `onemac-admin-delete-package` — delete a package (removes the OpenSearch doc; leaves a recoverable `-del` copy).
@@ -119,7 +134,24 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
   - `onemac-admin-update-fields` — update field values (date fields must be epoch-ms).
   - `onemac-admin-submit-split-spa` — create the next Medicaid Split SPA.
   - `onemac-admin-submit-noso` — add a SEATool/MMDL package to OneMAC (NOSO).
-- These skills set `disable-model-invocation: true`, so invoke them by name. `.cursor/*` is gitignored, so for Cursor-native discovery a developer may create a local (uncommitted) symlink: `ln -s ../.agents/skills .cursor/skills`.
+- These admin skills set `disable-model-invocation: true`, so invoke them by name.
+- Splunk log helpers: `.agents/skills/splunk/` (see that skill’s `SKILL.md` and `references/source-mapping.md`).
+
+### Local provider symlinks (untracked)
+
+When a tool only scans its own directory, create local symlinks (do not commit them):
+
+```bash
+mkdir -p .cursor .claude
+ln -sfn ../.agents/skills .cursor/skills
+ln -sfn ../.agents/agents .cursor/agents
+ln -sfn ../.agents/mcp.json .cursor/mcp.json
+ln -sfn ../.agents/skills .claude/skills
+ln -sfn ../.agents/agents .claude/agents
+ln -sfn ../.agents/skills .github/skills
+```
+
+Codex and any agent that follows this file use `.agents` with no symlink.
 
 ## Learned User Preferences
 
@@ -128,18 +160,18 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 - Enterprise JIRA (OY2/OMO): use https://jiraent.cms.gov; Confluence: https://confluenceent.cms.gov
 - Show draft JIRA comments for approval before posting or transitioning tickets.
 - JIRA or CSV review-only requests: assess and report only; do not implement fixes unless explicitly asked.
-- Production investigations are read-only unless the user explicitly permits changes.
+- Production is read-only unless the user explicitly permits changes; before any mutating command, show the exact command/payload (function, profile, stage) and wait for consent.
 - Draft emails, Teams messages, and other external replies for the user to copy and send; do not send them.
 - Harness spec and plan packets should use relative links only, never local absolute file paths.
 - Do not record environment-specific AWS CLI profile names (OneMAC/BigMAC) in `AGENTS.md` or any committed file; keep such environment-specific details only in personal/untracked agent memory.
 - Prefer loading email addresses from the existing `emailAddresses` SSM secret rather than hardcoding them in Lambdas or stacks.
-- Do not run commands that change production without explicit user consent; first show the exact command/payload (function, profile, stage).
+- Prefer lean Playwright E2E focused on critical journeys; quarantine intermittent failures immediately (do not ignore failing tests) to protect pipeline trust.
 - For selective production releases, cut the branch from `production` and cherry-pick only the intended commits (do not merge all of `val`); before merge, review the full diff for new AWS resources, IAM, and any secrets/permissions the code assumes but does not create; afterward merge `production` back into `val` to reconcile history.
 
 ## Learned Workspace Facts
 
-- `proposedEffectiveDate` in Mako/Kafka events is epoch milliseconds; legacy OneMAC records use ISO strings. OpenSearch and the UI use `proposedDate`, which may still be either format depending on source.
-- Date consumers should read `proposedDate` first, then `draft.data.proposedEffectiveDate`; format in UTC and treat numeric values below `1e12` as seconds when normalizing.
+- `proposedEffectiveDate` in Mako/Kafka events is epoch milliseconds; legacy OneMAC records use ISO strings. OpenSearch and the UI use `proposedDate` (either format); consumers should read `proposedDate` first, then `draft.data.proposedEffectiveDate`, format in UTC, and treat numeric values below `1e12` as seconds.
+- Mocked Playwright E2E sets `globalThis.__MAKO_E2E__` so the app skips browser MSW/`setMockUsername` (Playwright + `@msw/playwright` own network); Cognito seed users live under `lib/users/`; flaky tests are listed in `test/quarantine.txt` / `@quarantine` rather than ignored.
 - SEATool reference tables and TypeScript types live under `lib/packages/shared-types/seatool-tables/`.
 - Environment promotion typically follows `main` → `val` → `production` (for example attachment archive rollouts).
 - Before (or as part of) promoting SMART to `val`/`production`, run `bun run bootstrap:bigmac-error-queue` for that pair (`--pair val` / `--pair production`) so `mako-val` / `mako-production` get `bigmacErrorQueueUrl` and `bigmacErrorQueueArn`, then redeploy so `sinkSmart` receives `BIGMAC_ERROR_QUEUE_URL`. Prefer doing secrets before the merge; a secret-only change does not update the Lambda until redeploy. Optional keys: synth succeeds without them, but SMART ingest errors will not reach BigMAC until both are set and the stage is redeployed. Use `--ensure-producer-secret` so OneMAC is in `bigmac/{stage}/sqsProducerAccounts`.
