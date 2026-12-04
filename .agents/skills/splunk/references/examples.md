@@ -4,7 +4,7 @@
 
 ```bash
 # Load the functions
-source .github/skills/splunk/scripts/splunk-cli.sh
+source .agents/skills/splunk/scripts/splunk-cli.sh
 
 # Login
 splunk_login

@@ -47,13 +47,18 @@ From `test/` you can also use the package scripts (`bun run e2e`, `bun run e2e:d
 
 ## Adding a journey (agent workflow)
 
-1. **Planner** — write a Markdown plan under `test/specs/` from the user story (`playwright` planner agent / Cursor agent).
+Custom agents and shared MCP config live under `.agents/` (see root `AGENTS.md`):
+
+- Agents: `.agents/agents/playwright-test-planner.md`, `playwright-test-generator.md`, `playwright-test-healer.md`
+- MCP: `.agents/mcp.json` (`playwright-test` + `@playwright/mcp`)
+
+1. **Planner** — write a Markdown plan under `test/specs/` from the user story (`.agents/agents/playwright-test-planner`).
 2. **Generator** — generate deterministic TypeScript into `e2e/journeys/` with user-facing locators (`getByRole`, `getByLabel`, `getByText`) and web-first assertions.
 3. **Healer** — run locally only (never in CI). CI keeps `runAgents: 'none'`.
 4. If a journey uses `page.perform(...)`, run locally with `--run-agents=missing` and **commit the generated cache** so CI can replay without an LLM.
 5. Prove stability before merge: `./run e2e --repeat-each=10` (mocked) with zero flakes.
 
-Browsing MCP (`@playwright/mcp`) can explore the app at `http://localhost:5000` while drafting journeys.
+Browsing MCP (`@playwright/mcp` via `.agents/mcp.json`) can explore the app at `http://localhost:5000` while drafting journeys.
 
 ## Quarantine policy
 
