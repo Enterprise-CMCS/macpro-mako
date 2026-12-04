@@ -8,7 +8,7 @@ export const DUPLICATE_SUBMISSION_ID_MESSAGE =
   "According to our records, this Submission ID already exists. Please check the Submission ID and try entering it again.";
 
 export const CE_ATTACHMENT_REQUIRED_MESSAGE =
-  "At least one file is required across Template and Other Supporting Documentation.";
+  "At least one file is required across Short-Term Hardship Request and Other Supporting Documentation.";
 
 /** Optional per slot so the form can require one file across both slots. */
 export const ceFormAttachmentSlotSchema = (label: string) =>

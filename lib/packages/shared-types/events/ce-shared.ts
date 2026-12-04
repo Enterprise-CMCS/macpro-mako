@@ -38,16 +38,23 @@ export const ceAttachmentsSchema = z.object({
   other: ceAttachmentSlotSchema(CE_ATTACHMENT_LABELS.other),
 });
 
-/** Required on submit; whitespace-only is rejected. */
 export const ceAdditionalInformationSchema = z
+  .string()
+  .trim()
+  .max(CE_ADDITIONAL_INFORMATION_MAX_LENGTH, {
+    message: "Additional Information must be at most 4,000 characters.",
+  })
+  .nullable()
+  .default(null);
+
+/** Required on submit; whitespace-only is rejected. */
+export const ceSubsequentInformationSchema = z
   .string()
   .trim()
   .min(1, { message: "Required" })
   .max(CE_ADDITIONAL_INFORMATION_MAX_LENGTH, {
     message: "Additional Information must be at most 4,000 characters.",
   });
-
-export const ceSubsequentInformationSchema = ceAdditionalInformationSchema;
 
 export interface CeSubmissionCrossFields {
   id?: string;
@@ -75,7 +82,8 @@ export function refineCeSubmission(value: CeSubmissionCrossFields, ctx: z.Refine
   if (templateFiles + otherFiles < 1) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "At least one file is required across Template and Other Supporting Documentation.",
+      message:
+        "At least one file is required across Short-Term Hardship Request and Other Supporting Documentation.",
       path: ["attachments"],
     });
   }

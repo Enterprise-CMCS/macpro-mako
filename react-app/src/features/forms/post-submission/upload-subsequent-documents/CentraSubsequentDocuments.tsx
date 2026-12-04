@@ -103,7 +103,8 @@ export const CentraSubsequentDocuments = ({
         requiredIndicatorForTitle: true,
         instructions: [
           <p key="centra-subsequent-required">
-            At least one file is required across Template and Other Supporting Documentation.
+            At least one file is required across Short-Term Hardship Request and Other Supporting
+            Documentation.
           </p>,
           <AttachmentFAQInstructions
             key="centra-subsequent-faq"

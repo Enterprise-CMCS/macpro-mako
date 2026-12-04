@@ -46,7 +46,7 @@ describe("CEntra FAQ", () => {
     ).toBeGreaterThan(0);
     expect(screen.getAllByText("High Unemployment Requests").length).toBeGreaterThan(0);
     expect(screen.getAllByText("National Emergencies Act Requests").length).toBeGreaterThan(0);
-    expect(screen.getByText("Template")).toBeInTheDocument();
+    expect(screen.getByText("Short-Term Hardship Request")).toBeInTheDocument();
     expect(screen.getByText("Other Supporting Documentation")).toBeInTheDocument();
     expect(
       screen.getByText(/Submitted requests appear on the SPAs dashboard as CE Hardship Exception/),

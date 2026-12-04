@@ -24,7 +24,6 @@ function ceRecordBody(overrides: Record<string, unknown> = {}) {
     state: "MD",
     event: "ce-record-submitted",
     hardshipKind: "CE_UNEMPLOYMENT",
-    proposedEffectiveDate: 1762400000000,
     additionalInformation: "High unemployment attestation for MD counties.",
     attachments: {
       ceTemplate: { files: [ceFile] },

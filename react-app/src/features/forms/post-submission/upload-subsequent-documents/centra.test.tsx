@@ -48,7 +48,7 @@ describe("CEntra upload subsequent documents", () => {
     expect(screen.getByTestId("attachment-section-title")).toHaveTextContent(
       "Subsequent Documents",
     );
-    expect(screen.getByTestId("ceTemplate-label")).toHaveTextContent("Template");
+    expect(screen.getByTestId("ceTemplate-label")).toHaveTextContent("Short-Term Hardship Request");
     expect(screen.getByTestId("other-label")).toHaveTextContent("Other Supporting Documentation");
     expect(
       screen.getByLabelText(/Explain why additional documents are being submitted/),

@@ -3,13 +3,11 @@ import { describe, expect, it } from "vitest";
 import { BLANK_VALUE } from "@/consts";
 
 import {
-  formatCentraSubmissionDate,
   formatHardshipKindLabel,
   formatPackageAuthorityLabel,
   formatSpaGridAuthority,
   isCeHardshipException,
   readCentraHardshipKind,
-  readCentraSubmissionDate,
 } from "./centra";
 
 describe("centra display helpers", () => {
@@ -32,7 +30,7 @@ describe("centra display helpers", () => {
     expect(formatHardshipKindLabel(undefined)).toBe(BLANK_VALUE);
   });
 
-  it("reads request type and submission date from the record or the draft", () => {
+  it("reads request type from the record or the draft", () => {
     expect(
       readCentraHardshipKind({
         hardshipKind: undefined,
@@ -40,17 +38,5 @@ describe("centra display helpers", () => {
       }),
     ).toBe("CE_NEA");
     expect(readCentraHardshipKind({ hardshipKind: "CE_SADE" })).toBe("CE_SADE");
-    expect(
-      readCentraSubmissionDate({
-        proposedDate: undefined,
-        draft: { data: { proposedEffectiveDate: 1774396800000 } },
-      }),
-    ).toBe(1774396800000);
-  });
-
-  it("formats epoch milliseconds and seconds as a UTC calendar date", () => {
-    expect(formatCentraSubmissionDate(1774396800000)).toBe("March 25, 2026");
-    expect(formatCentraSubmissionDate(1774396800)).toBe("March 25, 2026");
-    expect(formatCentraSubmissionDate(undefined)).toBe(BLANK_VALUE);
   });
 });

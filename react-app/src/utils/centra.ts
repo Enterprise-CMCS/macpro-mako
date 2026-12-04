@@ -4,13 +4,10 @@ import {
   CE_HARDSHIP_KIND_LABELS,
   type CeHardshipKindCode,
 } from "shared-types";
-import { formatDateToUTC } from "shared-utils";
 
 import { BLANK_VALUE } from "@/consts";
 
 import { removeUnderscoresAndCapitalize } from "./textHelpers";
-
-const EPOCH_MILLISECONDS_THRESHOLD = 1e12;
 
 export function isCeHardshipException(authority?: string | null): boolean {
   return authority === CE_HARDSHIP_EXCEPTION_AUTHORITY;
@@ -39,30 +36,11 @@ export function formatHardshipKindLabel(kind?: string | null): string {
 
 type CentraRecord = {
   hardshipKind?: string | null;
-  proposedDate?: unknown;
   draft?: { data?: Record<string, unknown> | null } | null;
 };
-
-function isPresentDate(value: unknown): value is string | number {
-  if (typeof value === "number") return Number.isFinite(value);
-  return typeof value === "string" && value.trim().length > 0;
-}
 
 export function readCentraHardshipKind(record: CentraRecord): string | undefined {
   if (record.hardshipKind) return record.hardshipKind;
   const draftKind = record.draft?.data?.hardshipKind;
   return typeof draftKind === "string" && draftKind.trim() ? draftKind : undefined;
-}
-
-export function readCentraSubmissionDate(record: CentraRecord): string | number | undefined {
-  if (isPresentDate(record.proposedDate)) return record.proposedDate;
-  const draftDate = record.draft?.data?.proposedEffectiveDate;
-  return isPresentDate(draftDate) ? draftDate : undefined;
-}
-
-export function formatCentraSubmissionDate(value: string | number | undefined): string {
-  if (!isPresentDate(value)) return BLANK_VALUE;
-  const normalized =
-    typeof value === "number" && value < EPOCH_MILLISECONDS_THRESHOLD ? value * 1000 : value;
-  return formatDateToUTC(normalized);
 }

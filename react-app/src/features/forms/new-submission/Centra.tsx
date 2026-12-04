@@ -7,14 +7,11 @@ import {
   CE_OPERATION_TYPE,
   type CeHardshipKindCode,
   isKnownStateCode,
-  type StateCode,
 } from "shared-types";
 
-import { useGetUserDetails } from "@/api";
 import {
   ActionForm,
   ActionFormFieldsArg,
-  DatePicker,
   FormControl,
   FormDescription,
   FormField,
@@ -32,7 +29,6 @@ import {
 import { AttachmentFileFormatInstructions } from "@/components/ActionForm/actionForm.components";
 import { FAQ_TAB } from "@/consts";
 import { formSchemas } from "@/formSchemas";
-import { convertStateAbbrToFullName } from "@/utils";
 
 import { getFAQLinkForAttachments } from "../faqLinks";
 import {
@@ -47,9 +43,9 @@ import {
 } from "./content";
 
 const CENTRA_REQUEST_TYPES = [
-  "CE_SADE",
-  "CE_UNEMPLOYMENT",
   "CE_NEA",
+  "CE_UNEMPLOYMENT",
+  "CE_SADE",
 ] as const satisfies readonly CeHardshipKindCode[];
 
 const emptyAttachments = {
@@ -57,34 +53,10 @@ const emptyAttachments = {
   other: { label: CE_ATTACHMENT_LABELS.other, files: [] },
 };
 
-/** Rewrite a CE id prefix when the user changes State. Leave other values unchanged. */
-export const syncCeIdPrefix = (state: string, currentId: string): string => {
-  const normalized = currentId.toUpperCase();
-  if (!/^[A-Z]{2}-CE-/.test(normalized)) return normalized;
-  return `${state}${normalized.slice(2)}`;
-};
-
-export const authorizedStateFromCeId = (
-  id: string,
-  states: readonly string[],
-): StateCode | null => {
-  const match = /^([A-Z]{2})-CE-/.exec(id.toUpperCase());
-  if (!match || !isKnownStateCode(match[1]) || !states.includes(match[1])) return null;
-  return match[1];
-};
-
 const CentraFields = ({
   control,
   setValue,
-  getValues,
 }: ActionFormFieldsArg<(typeof formSchemas)["ce-record-submitted"]>) => {
-  const { data: userDetails } = useGetUserDetails();
-  const states = (userDetails?.states ?? [])
-    .filter(isKnownStateCode)
-    .sort((left, right) =>
-      convertStateAbbrToFullName(left).localeCompare(convertStateAbbrToFullName(right)),
-    );
-
   return (
     <>
       <FormField
@@ -105,43 +77,6 @@ const CentraFields = ({
                 {CENTRA_REQUEST_TYPES.map((code) => (
                   <SelectItem key={code} value={code}>
                     {CE_HARDSHIP_KIND_LABELS[code]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
-        name="state"
-        render={({ field }) => (
-          <FormItem className="max-w-sm">
-            <FormLabel className="font-semibold" data-testid="state-label">
-              State <RequiredIndicator />
-            </FormLabel>
-            <Select
-              onValueChange={(nextState) => {
-                if (!isKnownStateCode(nextState)) return;
-                field.onChange(nextState);
-                const nextId = syncCeIdPrefix(nextState, String(getValues("id") ?? ""));
-                const currentId = String(getValues("id") ?? "").toUpperCase();
-                if (nextId !== currentId) {
-                  setValue("id", nextId, { shouldDirty: true, shouldValidate: true });
-                }
-              }}
-              value={field.value || undefined}
-            >
-              <FormControl>
-                <SelectTrigger id="ce-state" aria-label="State">
-                  <SelectValue placeholder="Select a state" />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                {states.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {convertStateAbbrToFullName(code)} ({code})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -186,36 +121,14 @@ const CentraFields = ({
                 onChange={(event) => {
                   const nextId = event.currentTarget.value.toUpperCase();
                   field.onChange(nextId);
-                  const matchedState = authorizedStateFromCeId(nextId, states);
-                  if (matchedState && getValues("state") !== matchedState) {
-                    setValue("state", matchedState, { shouldDirty: true, shouldValidate: true });
+                  const prefix = nextId.slice(0, 2);
+                  if (isKnownStateCode(prefix)) {
+                    setValue("state", prefix, { shouldDirty: true, shouldValidate: true });
                   }
                 }}
               />
             </FormControl>
             <FormMessage announceOn={field.value} />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
-        name="proposedEffectiveDate"
-        render={({ field }) => (
-          <FormItem className="max-w-md">
-            <FormLabel className="text-lg font-semibold block" data-testid="submission-date-label">
-              Submission Date <RequiredIndicator />
-            </FormLabel>
-            <FormControl>
-              <DatePicker
-                onChange={(date) => {
-                  if (!date) return;
-                  field.onChange(date.getTime());
-                }}
-                date={field.value ? new Date(field.value) : undefined}
-                dataTestId="submissionDate"
-              />
-            </FormControl>
-            <FormMessage />
           </FormItem>
         )}
       />
@@ -240,11 +153,6 @@ export const CentraForm = () => (
       operationType: CE_OPERATION_TYPE.RECORD_SUBMITTED,
       attachments: emptyAttachments,
     }}
-    additionalInformation={{
-      required: true,
-      title: "Additional Information",
-      label: "Add anything else you would like to share with CMS.",
-    }}
     attachments={{
       title: "Attachments",
       requiredIndicatorForTitle: true,
@@ -252,8 +160,8 @@ export const CentraForm = () => (
         <p data-testid="attachments-instructions" key="centra-attachment-instructions">
           Maximum file size of 80 MB per attachment.{" "}
           <span className="font-bold">You can add multiple files per attachment type.</span> At
-          least one file is required across Template and Other Supporting Documentation. Read the
-          description for each of the attachment types on the{" "}
+          least one file is required across Short-Term Hardship Request and Other Supporting
+          Documentation. Read the description for each of the attachment types on the{" "}
           <Link
             to={getFAQLinkForAttachments("ce-record-submitted")}
             target={FAQ_TAB}

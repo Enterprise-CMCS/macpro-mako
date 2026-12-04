@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CE_ADDITIONAL_INFORMATION_MAX_LENGTH } from "../centra";
 import { baseSchema, schema } from "./ce-record-submitted";
-import {
-  CE_PROPOSED_EFFECTIVE_DATE,
-  CE_TIMESTAMP,
-  ceRecordInput,
-  expectRecordContract,
-} from "./ce-test-fixtures";
+import { CE_TIMESTAMP, ceRecordInput, expectRecordContract } from "./ce-test-fixtures";
 
 describe("ce-record-submitted schema", () => {
   it("parses a contract payload and fills OneMAC defaults", () => {
@@ -21,13 +16,12 @@ describe("ce-record-submitted schema", () => {
       state: "MD",
       authority: "CE_HARDSHIP_EXCEPTION",
       hardshipKind: "CE_UNEMPLOYMENT",
-      proposedEffectiveDate: CE_PROPOSED_EFFECTIVE_DATE,
       additionalInformation: "High unemployment attestation for MD counties.",
       submitterName: "Alex Rivera",
       submitterEmail: "alex.rivera@maryland.gov",
       timestamp: CE_TIMESTAMP,
     });
-    expect(parsed.attachments.ceTemplate.label).toBe("Template");
+    expect(parsed.attachments.ceTemplate.label).toBe("Short-Term Hardship Request");
     expect(parsed.attachments.other.label).toBe("Other Supporting Documentation");
     expect(parsed.attachments.ceTemplate.files).toHaveLength(1);
     expect(parsed.attachments.other.files).toHaveLength(1);
@@ -111,15 +105,14 @@ describe("ce-record-submitted schema", () => {
     );
   });
 
-  it("requires non-whitespace additional information and rejects over 4,000 characters", () => {
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: "   " })).success).toBe(false);
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: "" })).success).toBe(false);
-    expect(schema.safeParse(ceRecordInput({ additionalInformation: null })).success).toBe(false);
-
-    const trimmed = schema.parse(
-      ceRecordInput({ additionalInformation: "  County unemployment rates attached.  " }),
-    );
-    expect(trimmed.additionalInformation).toBe("County unemployment rates attached.");
+  it("accepts empty additional information and rejects over 4,000 characters", () => {
+    expect(schema.safeParse(ceRecordInput({ additionalInformation: "" })).success).toBe(true);
+    expect(
+      schema.parse(ceRecordInput({ additionalInformation: null })).additionalInformation,
+    ).toBeNull();
+    expect(
+      schema.parse(ceRecordInput({ additionalInformation: undefined })).additionalInformation,
+    ).toBeNull();
 
     const tooLong = schema.safeParse(
       ceRecordInput({

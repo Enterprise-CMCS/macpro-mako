@@ -28,7 +28,9 @@ describe("draft attachment helpers", () => {
 
   it("returns CEntra attachment order and default labels", () => {
     expect(getDraftAttachmentKeyOrder("ce-record-submitted")).toEqual(["ceTemplate", "other"]);
-    expect(getDraftAttachmentDefaultLabel("ce-record-submitted", "ceTemplate")).toBe("Template");
+    expect(getDraftAttachmentDefaultLabel("ce-record-submitted", "ceTemplate")).toBe(
+      "Short-Term Hardship Request",
+    );
     expect(getDraftAttachmentDefaultLabel("ce-record-submitted", "other")).toBe(
       "Other Supporting Documentation",
     );

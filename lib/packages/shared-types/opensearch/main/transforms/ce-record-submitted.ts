@@ -23,7 +23,6 @@ export const transform = () => {
       state: data.state,
       stateStatus,
       statusDate: new Date(todayEpoch).toISOString(),
-      proposedDate: data.proposedEffectiveDate,
       subject: null,
       submissionDate: timestampDate.toISOString(),
       submitterEmail: data.submitterEmail,

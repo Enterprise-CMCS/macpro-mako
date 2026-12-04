@@ -32,7 +32,6 @@ export type CentraSubmitBody = {
   state?: string;
   authority?: string;
   hardshipKind?: string;
-  proposedEffectiveDate?: number;
   additionalInformation?: string | null;
   attachments?: {
     ceTemplate?: AttachmentSlot;
@@ -183,12 +182,10 @@ const submittedRecord = (
   submitterName: string,
   submitterEmail: string,
   timestamp: number,
-  proposedDate: number,
 ): TestItemResult => {
   const iso = new Date(timestamp).toISOString();
-  const proposedIso = new Date(proposedDate).toISOString();
   const attachments = [
-    ...flattenFiles("Template", templateFiles),
+    ...flattenFiles("Short-Term Hardship Request", templateFiles),
     ...flattenFiles("Other Supporting Documentation", otherFiles),
   ];
   return {
@@ -210,12 +207,11 @@ const submittedRecord = (
       submitterName,
       submitterEmail,
       submissionDate: iso,
-      proposedDate: proposedIso,
       makoChangedDate: iso,
       changedDate: iso,
       additionalInformation,
       attachments: {
-        ceTemplate: slot("Template", templateFiles),
+        ceTemplate: slot("Short-Term Hardship Request", templateFiles),
         other: slot("Other Supporting Documentation", otherFiles),
       },
       changelog: [
@@ -252,7 +248,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     "Riley Quinn",
     "riley.quinn@example.com",
     SUBMITTED_MS,
-    SUBMITTED_MS,
   );
   const stafford = submittedRecord(
     "MD-CE-26-002",
@@ -263,7 +258,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     "Riley Quinn",
     "riley.quinn@example.com",
     SUBMITTED_MS,
-    SUBMITTED_MS,
   );
   const emergencies = submittedRecord(
     "MD-CE-26-003",
@@ -273,7 +267,6 @@ const seedPackages = (): Record<string, TestItemResult> => {
     [],
     "Riley Quinn",
     "riley.quinn@example.com",
-    SUBMITTED_MS,
     SUBMITTED_MS,
   );
 
@@ -430,7 +423,7 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
     const priorChangelog = existing._source.changelog ?? [];
     const offset = priorChangelog.length + 1;
     const attachments = [
-      ...flattenFiles("Template", templateFiles),
+      ...flattenFiles("Short-Term Hardship Request", templateFiles),
       ...flattenFiles("Other Supporting Documentation", otherFiles),
     ];
     const iso = new Date(timestamp).toISOString();
@@ -448,7 +441,7 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
         stateStatus: "Submitted",
         cmsStatus: "Submitted - Intake Needed",
         attachments: {
-          ceTemplate: slot("Template", [...existingTemplate, ...templateFiles]),
+          ceTemplate: slot("Short-Term Hardship Request", [...existingTemplate, ...templateFiles]),
           other: slot("Other Supporting Documentation", [...existingOther, ...otherFiles]),
         },
         changelog: [
@@ -469,8 +462,6 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
     return next;
   }
 
-  const proposedDate =
-    typeof body.proposedEffectiveDate === "number" ? body.proposedEffectiveDate : timestamp;
   const record = submittedRecord(
     id,
     body.hardshipKind || "CE_UNEMPLOYMENT",
@@ -480,7 +471,6 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
     submitterName,
     submitterEmail,
     timestamp,
-    proposedDate,
   );
   persistItem(id, record);
   return record;

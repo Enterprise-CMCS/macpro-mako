@@ -24,7 +24,7 @@ describe("ce-subsequent-documents schema", () => {
       additionalInformation: "Labor table and declaration added.",
     });
     expect(parsed).not.toHaveProperty("proposedEffectiveDate");
-    expect(parsed.attachments.ceTemplate.label).toBe("Template");
+    expect(parsed.attachments.ceTemplate.label).toBe("Short-Term Hardship Request");
     expect(parsed.attachments.ceTemplate.files).toEqual([]);
     expect(parsed.attachments.other.files).toHaveLength(1);
   });

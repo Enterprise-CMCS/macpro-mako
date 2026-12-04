@@ -20,7 +20,6 @@ export const baseSchema = z.object({
   state: ceStateSchema,
   authority: z.literal(CE_HARDSHIP_EXCEPTION_AUTHORITY).default(CE_HARDSHIP_EXCEPTION_AUTHORITY),
   hardshipKind: ceHardshipKindSchema,
-  proposedEffectiveDate: z.number(),
   additionalInformation: ceAdditionalInformationSchema,
   attachments: ceAttachmentsSchema,
 });
