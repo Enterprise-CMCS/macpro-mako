@@ -352,6 +352,44 @@ describe("runSeatoolStatusMismatchReport", () => {
     });
   });
 
+  it.each(["AK-13-0010-CL", " ak-13-0010-cl "])(
+    "skips companion letters even when missing from OneMAC (%s)",
+    (companionLetterId) => {
+      const seatoolRows = parseSeatoolStatusRows(
+        [
+          "ID_Number,status,",
+          `${companionLetterId},Formal RAI Response - Withdrawal Requested,`,
+          "AK-13-0011-CL,Approved,",
+          "AK-13-0010,Approved,",
+          "NC-0132.R07.09,Approved,",
+        ].join("\n"),
+      );
+      const result = compareSeatoolToOneMac(
+        seatoolRows,
+        new Map([
+          [
+            "AK-13-0010-CL",
+            {
+              id: "AK-13-0010-CL",
+              cmsStatus: "Pending",
+              stateStatus: "Under Review",
+              seatoolStatus: "Pending",
+            },
+          ],
+          ["AK-13-0010", { id: "AK-13-0010", cmsStatus: "Pending" }],
+          ["NC-0132.R07.09", { id: "NC-0132.R07.09", cmsStatus: "Pending - Approval" }],
+        ]),
+      );
+
+      expect(result).toMatchObject({
+        comparableRows: 2,
+        missingOneMacCount: 0,
+        skippedRows: 2,
+      });
+      expect(result.mismatchRows.map((row) => row.id)).toEqual(["AK-13-0010", "NC-0132.R07.09"]);
+    },
+  );
+
   it("uses OneMAC status display and deterministic sink priority rules before reporting mismatches", () => {
     const seatoolRows = parseSeatoolStatusRows(
       [
