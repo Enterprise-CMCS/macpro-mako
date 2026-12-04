@@ -1,12 +1,18 @@
 import { opensearch } from "shared-types";
 
+/** Explicit keyword fields have no `.keyword` subfield; normalize persisted UI state. */
+export const resolveSearchField = (field: string): string =>
+  field === "hardshipKind.keyword" ? "hardshipKind" : field;
+
 const filterMapQueryReducer = (
   state: Record<opensearch.Filterable<any>["prefix"], any[]>,
   filter: opensearch.Filterable<any>,
 ) => {
+  const field = resolveSearchField(filter.field);
+
   if (filter.type === "exists") {
     state[filter.prefix].push({
-      exists: { field: filter.field },
+      exists: { field },
     });
   }
 
@@ -15,7 +21,7 @@ const filterMapQueryReducer = (
   // this was hoisted up since false is a valid "match" value
   if (filter.type === "match") {
     state[filter.prefix].push({
-      match: { [filter.field]: filter.value },
+      match: { [field]: filter.value },
     });
   }
 
@@ -23,19 +29,19 @@ const filterMapQueryReducer = (
 
   if (filter.type === "terms") {
     state[filter.prefix].push({
-      terms: { [filter.field]: filter.value },
+      terms: { [field]: filter.value },
     });
   }
 
   if (filter.type === "term") {
     state[filter.prefix].push({
-      term: { [filter.field]: filter.value },
+      term: { [field]: filter.value },
     });
   }
 
   if (filter.type === "range") {
     state[filter.prefix].push({
-      range: { [filter.field]: filter.value },
+      range: { [field]: filter.value },
     });
   }
 
@@ -97,7 +103,7 @@ export const paginationQueryBuilder = (pagination: opensearch.QueryState<any>["p
 
 export const sortQueryBuilder = (sort: opensearch.QueryState<any>["sort"]) => {
   if (!sort?.field) return {};
-  return { sort: [{ [sort.field]: sort.order || "asc" }] };
+  return { sort: [{ [resolveSearchField(sort.field)]: sort.order || "asc" }] };
 };
 
 export const aggQueryBuilder = (aggs: opensearch.AggQuery<any>[]) => {
@@ -106,9 +112,10 @@ export const aggQueryBuilder = (aggs: opensearch.AggQuery<any>[]) => {
   return {
     aggs: aggs.reduce((STATE, AGG) => {
       if (AGG?.name && AGG?.type && AGG?.field) {
-        STATE[AGG.name] = {
+        const field = resolveSearchField(AGG.field);
+        STATE[resolveSearchField(AGG.name)] = {
           [AGG.type]: {
-            field: AGG.field,
+            field,
             order: { _term: "asc" },
             ...(AGG.size && { size: AGG.size }),
           },

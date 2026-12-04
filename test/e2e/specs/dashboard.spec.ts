@@ -155,6 +155,7 @@ for (const [role, user] of Object.entries(users)) {
                   "SPA ID",
                   "State",
                   "Authority",
+                  "Request Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",
@@ -167,6 +168,7 @@ for (const [role, user] of Object.entries(users)) {
                   "SPA ID",
                   "State",
                   "Authority",
+                  "Request Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",
@@ -193,6 +195,7 @@ for (const [role, user] of Object.entries(users)) {
           test.describe("waivers", () => {
             test.beforeEach(async ({ page }) => {
               await page.getByRole("tab", { name: "Waivers" }).click();
+              await expect(page.getByRole("columnheader", { name: "Waiver Number" })).toBeVisible();
             });
 
             test("column headers", async ({ page }) => {
@@ -203,9 +206,10 @@ for (const [role, user] of Object.entries(users)) {
 
               if (role === "helpDesk") {
                 headerValues = [
-                  "SPA ID",
+                  "Waiver Number",
                   "State",
                   "Authority",
+                  "Action Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",
@@ -215,9 +219,10 @@ for (const [role, user] of Object.entries(users)) {
               } else {
                 headerValues = [
                   "Actions",
-                  "SPA ID",
+                  "Waiver Number",
                   "State",
                   "Authority",
+                  "Action Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",
