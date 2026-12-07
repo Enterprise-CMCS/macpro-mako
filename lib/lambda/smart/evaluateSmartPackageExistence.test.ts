@@ -56,7 +56,7 @@ describe("evaluateSmartPackageExistence", () => {
     });
   });
 
-  it("looks up the normalized ID, SPA waiver ID, and changelog package ID", async () => {
+  it("looks up the SPA waiver ID using both index mappings", async () => {
     await evaluateSmartPackageExistence(event);
 
     expect(getItemSpy).toHaveBeenCalledWith(
@@ -71,11 +71,17 @@ describe("evaluateSmartPackageExistence", () => {
     expect(mainSearch).toEqual([
       "https://search.example.test",
       "test-main",
-      expect.objectContaining({
-        query: expect.objectContaining({
-          term: { spaWaiverId: event.spaWaiverId },
-        }),
-      }),
+      {
+        query: {
+          bool: {
+            should: [
+              { term: { spaWaiverId: event.spaWaiverId } },
+              { term: { "spaWaiverId.keyword": event.spaWaiverId } },
+            ],
+            minimum_should_match: 1,
+          },
+        },
+      },
     ]);
     expect(changelogSearch).toEqual([
       "https://search.example.test",
@@ -88,6 +94,24 @@ describe("evaluateSmartPackageExistence", () => {
         }),
       }),
     ]);
+  });
+
+  it("keeps only exact external IDs when an analyzed field returns a case variant", async () => {
+    searchSpy.mockReset();
+    searchSpy
+      .mockResolvedValueOnce({
+        hits: {
+          hits: [
+            { _id: "WRONG-ID", _source: { spaWaiverId: event.spaWaiverId.toUpperCase() } },
+            ...mainBySpaWaiverId.hits.hits,
+          ],
+        },
+      })
+      .mockResolvedValueOnce(changelogById);
+
+    await expect(evaluateSmartPackageExistence(event)).resolves.toMatchObject({
+      mainBySpaWaiverId,
+    });
   });
 
   it("treats missing documents and empty searches as a successful evaluation", async () => {

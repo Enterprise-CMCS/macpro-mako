@@ -3,7 +3,7 @@ import { ErrorType, logError } from "libs/sink-lib";
 import { opensearch } from "shared-types";
 import { z } from "zod";
 
-import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
+import type { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
 import { publishSmartIngestError } from "./publishSmartIngestError";
 
 export const requiredString = z.string().trim().min(1);
