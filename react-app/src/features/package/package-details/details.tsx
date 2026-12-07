@@ -227,6 +227,13 @@ export const getApprovedAndEffectiveDetails: GetLabelAndValueFromSubmission = (s
   {
     label: "Proposed Effective Date",
     value: (() => {
+      if (
+        submission.authority === "CHIP SPA" &&
+        submission.seatoolStatus !== SEATOOL_STATUS.DRAFT &&
+        submission.proposedDate === null
+      ) {
+        return BLANK_VALUE;
+      }
       const proposedDateFromDraftData = submission.draft?.data?.proposedEffectiveDate;
       const draftDateValue =
         typeof proposedDateFromDraftData === "string" ||
