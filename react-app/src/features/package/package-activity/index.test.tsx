@@ -1001,9 +1001,7 @@ describe("Package Activity", () => {
     );
 
     expect(screen.getByText("Package Activity (2)")).toBeInTheDocument();
-    expect(
-      screen.getByText("Subsequent documentation uploaded By Riley Quinn"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Subsequent Document(s) Uploaded By Riley Quinn")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Community Engagement Short-Term Hardship Exception Submitted By Riley Quinn",
