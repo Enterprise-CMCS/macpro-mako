@@ -20,6 +20,7 @@
 - `lib/stacks/api.ts` builds API Gateway, Lambda execution roles, log groups, and Node.js handlers with VPC access, secrets, and attachments bucket permissions.
 - Shared deployment knobs live in `lib/config/deployment-config.ts`; the `./run deploy --stage <stage>` wrapper synthesizes these stacks via Bun before CDK deploy.
 - Run `bun run build` ahead of CDK commands to ensure Lambda bundles (and `bun.lockb`) are up to date.
+- Every ECS task definition must use `addFalconAppContainer` from `lib/stacks/falcon-container.ts` (CrowdStrike Falcon sensor). It resolves the existing `crowdstrike/falcon` secret (`cid`, `provisioningToken`, `image`) via CloudFormation dynamic references at deploy time, so the secret must exist in each target account before deploying; synth never reads it.
 - Amplify is **not** provisioned in CDK; the React app only imports the Amplify JS client to talk to the Cognito user pool and API Gateway described above.
 
 ## Backend Lambdas
