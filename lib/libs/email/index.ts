@@ -42,6 +42,7 @@ export type EmailTemplates = {
   "seatool-withdraw": AuthoritiesWithUserTypesTemplate;
   "app-k": AuthoritiesWithUserTypesTemplate;
   "upload-subsequent-documents": AuthoritiesWithUserTypesTemplate;
+  "ce-record-submitted": AuthoritiesWithUserTypesTemplate;
 };
 
 type EmailEvent = keyof EmailTemplates;
@@ -68,6 +69,7 @@ const emailTemplates: EmailTemplates = {
   "seatool-withdraw": EmailContent.withdrawConfirmation,
   "app-k": EmailContent.newSubmission,
   "upload-subsequent-documents": EmailContent.uploadSubsequentDocuments,
+  "ce-record-submitted": EmailContent.newSubmission,
 };
 
 // user roles are so different they will be their own thing for now
