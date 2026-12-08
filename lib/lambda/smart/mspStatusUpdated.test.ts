@@ -172,7 +172,7 @@ describe("handleMspStatusUpdated", () => {
     } as const;
     await handleMspStatusUpdated(
       createContext({
-        event: { ...event, authority: "CHIP SPA" } as SmartOnemacEvent,
+        event: { ...event, authority: "CHIP SPA", status: "Pending" } as SmartOnemacEvent,
         existence: {
           mainById: packageById(chipPackage),
           mainBySpaWaiverId: packageSearch(chipPackage),
@@ -456,16 +456,25 @@ describe("handleMspStatusUpdated", () => {
     expect(updateItemSpy).not.toHaveBeenCalled();
   });
 
-  it("publishes validation for an unknown status instead of writing", async () => {
-    const invalidEvent = { ...event, status: "Pending Third Clock" } as SmartOnemacEvent;
-    await handleMspStatusUpdated(createContext({ event: invalidEvent }));
+  it.each([
+    "Pending Third Clock",
+    "Pending",
+    "Pending - Concurrence",
+    "Pending - Approval",
+    "Pending - Disapproval",
+  ])(
+    "publishes validation for unsupported Medicaid status %s instead of writing",
+    async (status) => {
+      const invalidEvent = { ...event, status } as SmartOnemacEvent;
+      await handleMspStatusUpdated(createContext({ event: invalidEvent }));
 
-    expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ errorCode: "VALIDATION", payload: invalidEvent }),
-    );
-    expect(updateItemSpy).not.toHaveBeenCalled();
-    expect(createItemSpy).not.toHaveBeenCalled();
-  });
+      expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ errorCode: "VALIDATION", payload: invalidEvent }),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(createItemSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it("rethrows OpenSearch failures so Kafka retries the event", async () => {
     const outage = new Error("OpenSearch unavailable");

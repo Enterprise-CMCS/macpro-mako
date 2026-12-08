@@ -171,7 +171,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       }));
       if (first === "administrative") snapshots.reverse();
       for (const { kind, changedAt } of snapshots) {
-        await consumeSmart("Pending - First Clock", changedAt, {
+        await consumeSmart("Pending", changedAt, {
           operationType:
             kind === "status" ? "MSP_STATUS_UPDATED" : "MSP_ADMINISTRATIVE_FIELD_UPDATED",
           initialSubmissionDate: "2026-11-01",
@@ -205,7 +205,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   );
 
   it("preserves omitted CHIP fields and supports explicit clears from status snapshots", async () => {
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z", {
       subject: "Original subject",
       description: "Original description",
       typeSelections: [
@@ -219,7 +219,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       ],
     });
     const existingTypes = document.types;
-    await consumeSmart("Pending - Second Clock", "2026-11-03T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-03T18:00:00.000Z", {
       subject: "New subject",
       typeSelections: null,
     });
@@ -227,7 +227,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
     expect(document.types).toEqual(existingTypes);
 
     // An older correction can still update fields omitted by the newer status.
-    await consumeSmart("Pending - Second Clock", "2026-11-02T19:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T19:00:00.000Z", {
       operationType: "MSP_ADMINISTRATIVE_FIELD_UPDATED",
       initialSubmissionDate: "2026-11-01",
       state: "Ohio",
@@ -239,14 +239,14 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       description: "Corrected description",
     });
 
-    await consumeSmart("Pending - Second Clock", "2026-11-04T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-04T18:00:00.000Z", {
       subject: null,
       description: null,
       typeSelections: [],
     });
     expect(document).toMatchObject({ subject: null, description: null, types: [], subTypes: [] });
     const afterClear = { ...document };
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z", {
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z", {
       subject: "Original subject",
     });
     expect(document).toEqual(afterClear);
@@ -267,7 +267,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
     await consumeSmart("Intake Needed", "2026-11-01T18:01:00.000Z");
     expect(document.spaWaiverId).toBe(EXTERNAL_ID);
     expect(document.stateStatus).toBe("Submitted");
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z");
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
     expect(document).toMatchObject({
       stateStatus: "Under Review",
       cmsStatus: "Pending",
@@ -289,10 +289,10 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   });
 
   it.each(["before", "after"])(
-    "supports response, withdrawal, resubmission, and another RAI with the toggle %s second-clock status",
+    "supports response, withdrawal, resubmission, and another RAI with the toggle %s pending status",
     async (toggleOrder) => {
       const originalDeadline = formatNinetyDaysDate(Date.parse(document.submissionDate));
-      await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z");
+      await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
       await consumeSmart("Pending RAI", "2026-11-03T18:00:00.000Z", {
         rai: {
           formalRaiRequested: true,
@@ -330,15 +330,15 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       });
 
       const enableToggle = () =>
-        consumeSmart("Pending - Second Clock", "2026-11-03T20:01:00.000Z", {
+        consumeSmart("Pending", "2026-11-03T20:01:00.000Z", {
           operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
           raiId: "chip-rai-1",
           raiName: `${ID}-RAI-1`,
           raiWithdrawnToggle: true,
           raiWithdrawnToggleDate: "2026-11-03T20:01:00.000Z",
         });
-      const secondClock = () =>
-        consumeSmart("Pending - Second Clock", "2026-11-03T20:00:00.000Z", {
+      const resumeReview = () =>
+        consumeSmart("Pending", "2026-11-03T20:00:00.000Z", {
           rai: {
             formalRaiRequested: true,
             raiRequestedDate: "2026-11-03",
@@ -348,14 +348,14 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         });
       if (toggleOrder === "before") {
         await enableToggle();
-        await secondClock();
+        await resumeReview();
       } else {
-        await secondClock();
+        await resumeReview();
         await enableToggle();
       }
       expect(document).toMatchObject({
         stateStatus: "Under Review",
-        secondClock: true,
+        secondClock: false,
         raiWithdrawEnabled: true,
         raiReceivedDate: "2026-11-03T19:00:00.000Z",
       });
@@ -392,7 +392,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         },
       });
       expect(document.raiReceivedDate).toBe("2026-11-04T18:00:00.000Z");
-      await consumeSmart("Pending - Second Clock", "2026-11-04T19:00:00.000Z");
+      await consumeSmart("Pending", "2026-11-04T19:00:00.000Z");
 
       await consumeSmart("Pending RAI", "2026-11-05T17:00:00.000Z", {
         rai: { formalRaiRequested: true, raiRequestedDate: "2026-11-05" },
@@ -440,7 +440,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   });
 
   it("moves a State package withdrawal request to Package Withdrawn with the final business date", async () => {
-    await consumeSmart("Pending - First Clock", "2026-11-02T18:00:00.000Z");
+    await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
     applyStateAction("withdraw-package", "2026-11-02T19:00:00.000Z", {
       attachments: { officialWithdrawalLetter: attachment },
     });
