@@ -17,7 +17,7 @@ describe("package activity helpers", () => {
       "Community Engagement Short-Term Hardship Exception Submitted",
     );
     expect(getPackageActivityLabel("ce-subsequent-documents")).toBe(
-      "Subsequent documentation uploaded",
+      "Subsequent Document(s) Uploaded",
     );
   });
 
@@ -30,7 +30,7 @@ describe("package activity helpers", () => {
       "community-engagement-short-term-hardship-exception-submitted",
     );
     expect(getPackageActivityLabelSlug("ce-subsequent-documents")).toBe(
-      "subsequent-documentation-uploaded",
+      "subsequent-documents-uploaded",
     );
   });
 });

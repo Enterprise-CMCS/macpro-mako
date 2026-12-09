@@ -24,9 +24,8 @@ export function getPackageActivityLabel(event: changelog.Document["event"]): str
     case "respond-to-rai":
       return "RAI Response Submitted";
     case "upload-subsequent-documents":
-      return "Subsequent Document(s) Uploaded";
     case "ce-subsequent-documents":
-      return "Subsequent documentation uploaded";
+      return "Subsequent Document(s) Uploaded";
     case "split-spa":
       return "Split SPA Created";
     case "legacy-admin-change":
