@@ -12,6 +12,9 @@ export const FALCON_SENSOR_APPLICATION_TAG = "onemac";
 export const FALCON_VOLUME_NAME = "crowdstrike-falcon-volume";
 export const FALCON_INIT_CONTAINER_NAME = "crowdstrike-falcon-init-container";
 export const FALCON_MOUNT_PATH = "/tmp/CrowdStrike";
+export const FALCON_CID_ENV = "FALCON_CID";
+export const FALCON_PROVISIONING_TOKEN_ENV = "FALCON_PROVISIONING_TOKEN";
+export const FALCON_TAGS_ENV = "FALCON_TAGS";
 
 /** x86_64 init command produced by the Falcon container patcher. */
 export const FALCON_INIT_ENTRY_POINT = [
@@ -20,13 +23,12 @@ export const FALCON_INIT_ENTRY_POINT = [
   "chmod u+rwx /tmp/CrowdStrike && mkdir -p /tmp/CrowdStrike/rootfs/lib  && cp -r /bin /etc /lib64 /usr /entrypoint-ecs.sh /tmp/CrowdStrike/rootfs && chmod -R a=rX /tmp/CrowdStrike",
 ] as const;
 
-/** x86_64 Falcon wrapper. The original container command stays in Command. */
+/** x86_64 Falcon wrapper. It assembles FALCONCTL_OPTS from ECS-injected secrets at startup. */
 export const FALCON_APP_ENTRY_POINT = [
-  "/tmp/CrowdStrike/rootfs/lib64/ld-linux-x86-64.so.2",
-  "--library-path",
-  "/tmp/CrowdStrike/rootfs/lib64",
-  "/tmp/CrowdStrike/rootfs/bin/bash",
-  "/tmp/CrowdStrike/rootfs/entrypoint-ecs.sh",
+  "/bin/bash",
+  "-c",
+  'export FALCONCTL_OPTS="--provisioning-token=${FALCON_PROVISIONING_TOKEN} --tags=${FALCON_TAGS} --cid=${FALCON_CID}"; exec /tmp/CrowdStrike/rootfs/lib64/ld-linux-x86-64.so.2 --library-path /tmp/CrowdStrike/rootfs/lib64 /tmp/CrowdStrike/rootfs/bin/bash /tmp/CrowdStrike/rootfs/entrypoint-ecs.sh "$@"',
+  "--",
 ] as const;
 
 export type FalconSecretField = "cid" | "provisioningToken" | "image"; // pragma: allowlist secret
@@ -39,13 +41,6 @@ export function falconSecretField(field: FalconSecretField): string {
 /** Tags are application,environment,cluster with no spaces. */
 export function falconSensorTags(stage: string, clusterName: string): string {
   return `${FALCON_SENSOR_APPLICATION_TAG},${stage},${clusterName}`;
-}
-
-export function falconCtlOpts(stage: string, clusterName: string): string {
-  return `--provisioning-token=${falconSecretField("provisioningToken")} --tags=${falconSensorTags(
-    stage,
-    clusterName,
-  )} --cid=${falconSecretField("cid")}`;
 }
 
 export function addFalconVolume(taskDefinition: cdk.aws_ecs.TaskDefinition): void {
@@ -92,12 +87,25 @@ export function withFalconAppSettings(
   const linuxParameters =
     options.linuxParameters ?? new cdk.aws_ecs.LinuxParameters(scope, linuxParametersId);
   linuxParameters.addCapabilities(cdk.aws_ecs.Capability.SYS_PTRACE);
+  const falconSecret = cdk.aws_secretsmanager.Secret.fromSecretNameV2(
+    scope,
+    "CrowdStrikeFalconSecret",
+    FALCON_SECRET_ID,
+  );
   return {
     ...options,
     entryPoint: [...FALCON_APP_ENTRY_POINT],
     environment: {
       ...options.environment,
-      FALCONCTL_OPTS: falconCtlOpts(stage, clusterName),
+      [FALCON_TAGS_ENV]: falconSensorTags(stage, clusterName),
+    },
+    secrets: {
+      ...options.secrets,
+      [FALCON_CID_ENV]: cdk.aws_ecs.Secret.fromSecretsManager(falconSecret, "cid"),
+      [FALCON_PROVISIONING_TOKEN_ENV]: cdk.aws_ecs.Secret.fromSecretsManager(
+        falconSecret,
+        "provisioningToken",
+      ),
     },
     linuxParameters,
   };
