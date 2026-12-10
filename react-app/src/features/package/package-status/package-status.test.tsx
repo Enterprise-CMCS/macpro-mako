@@ -37,4 +37,22 @@ describe("Package Status test", () => {
     expect(queryByText("Pending - Disapproval")).toBeInTheDocument();
     expect(queryByText("Withdraw Formal RAI Response - Enabled")).not.toBeInTheDocument();
   });
+
+  it.each([true, false])("reflects the CHIP SMART withdrawal toggle when enabled=%s", (enabled) => {
+    const { getByText, queryByText } = renderWithQueryClient(
+      <PackageStatusCard
+        submission={{
+          ...TEST_PACKAGE_STATUS_ITEM._source,
+          authority: "CHIP SPA",
+          seatoolStatus: SEATOOL_STATUS.PENDING,
+          cmsStatus: "Pending",
+          stateStatus: "Under Review",
+          raiWithdrawEnabled: enabled,
+        }}
+      />,
+    );
+    expect(getByText("Pending")).toBeInTheDocument();
+    if (enabled) expect(getByText("Withdraw Formal RAI Response - Enabled")).toBeInTheDocument();
+    else expect(queryByText("Withdraw Formal RAI Response - Enabled")).not.toBeInTheDocument();
+  });
 });

@@ -115,6 +115,40 @@ describe("Admin Features test", () => {
     expect(screen.getByText("No information submitted")).toBeInTheDocument();
   });
 
+  it.each([true, false])("renders the CHIP SMART toggle admin entry with enabled=%s", (enabled) => {
+    const activity = [
+      {
+        _id: "AL-26-0001-GATT-smart-toggle",
+        _source: {
+          id: "AL-26-0001-GATT-smart-toggle",
+          packageId: "AL-26-0001-GATT",
+          event: "toggle-withdraw-rai",
+          timestamp: Date.parse("2026-08-17T16:11:46.000Z"),
+          isAdminChange: true,
+          raiWithdrawEnabled: enabled,
+          submitterName: "Alice Jones",
+          operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
+        },
+      },
+    ] as unknown as ItemResult[];
+    renderWithQueryClient(<AdminPackageActivities changelog={activity} />);
+
+    const label = enabled ? "Enable" : "Disable";
+    const action = enabled ? "enabled" : "disabled";
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(
+          `${label} Formal RAI Response Withdraw\\s*-\\s*Mon, Aug 17 2026, 12:11:46 PM EDT`,
+        ),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `Alice Jones has ${action} State package action to withdraw formal RAI response`,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     { authority: "CHIP SPA", changeType: "Manual Update", label: "Manual Update" },
     { authority: "Medicaid SPA", changeType: undefined, label: "Package Added" },
