@@ -216,21 +216,23 @@ const buildPackageDetailsUpdates = (
     }
   }
 
-  // Preserve established MSP behavior: null effective dates are no-ops. A
-  // dedicated clear signal is required before OneMAC removes either date.
-  if (event.approvedEffectiveDate != null) {
-    const approvedEffectiveDate = normalizeSmartDate(event.approvedEffectiveDate);
-    if (!sameDate(document.approvedEffectiveDate, event.approvedEffectiveDate, "UTC")) {
-      updates.approvedEffectiveDate = approvedEffectiveDate;
-      hasApprovedChanges = true;
+  // SMART sends null for cleared CHIP effective dates. Omitted fields retain their value.
+  const effectiveDates = {
+    approvedEffectiveDate: event.approvedEffectiveDate,
+    proposedDate: event.proposedEffectiveDate,
+  };
+  for (const field of ["approvedEffectiveDate", "proposedDate"] as const) {
+    const incomingDate = effectiveDates[field];
+    if (incomingDate === undefined) continue;
+
+    const currentDate = document[field];
+    if (incomingDate === null ? currentDate === null : sameDate(currentDate, incomingDate, "UTC")) {
+      continue;
     }
-  }
-  if (event.proposedEffectiveDate != null) {
-    const proposedDate = normalizeSmartDate(event.proposedEffectiveDate);
-    if (!sameDate(document.proposedDate, event.proposedEffectiveDate, "UTC")) {
-      updates.proposedDate = proposedDate;
-      hasApprovedChanges = true;
-    }
+
+    updates[field] = incomingDate === null ? null : normalizeSmartDate(incomingDate);
+    // Store an explicit clear even for an absent date without advancing package activity.
+    if (incomingDate !== null || currentDate != null) hasApprovedChanges = true;
   }
 
   const currentId = (document.id ?? event.id).toUpperCase();

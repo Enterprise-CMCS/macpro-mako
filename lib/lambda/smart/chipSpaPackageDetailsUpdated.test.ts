@@ -194,7 +194,12 @@ describe("handleChipSpaPackageDetailsUpdated", () => {
     expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
 
-  it("clears nullable text and an explicitly empty type snapshot without clearing dates", async () => {
+  it("clears nullable text and an explicitly empty type snapshot while preserving omitted dates", async () => {
+    const {
+      proposedEffectiveDate: _proposed,
+      approvedEffectiveDate: _approved,
+      ...details
+    } = event;
     const currentValues = {
       submissionDate: "2026-11-05T16:15:00.000Z",
       proposedDate: "2027-01-31T05:00:00.000Z",
@@ -203,12 +208,10 @@ describe("handleChipSpaPackageDetailsUpdated", () => {
     await handleChipSpaPackageDetailsUpdated(
       createContext({
         event: {
-          ...event,
+          ...details,
           subject: null,
           description: null,
           typeSelections: [],
-          proposedEffectiveDate: null,
-          approvedEffectiveDate: null,
         } as SmartOnemacEvent,
         existence: {
           mainById: packageById(currentValues),
@@ -224,6 +227,51 @@ describe("handleChipSpaPackageDetailsUpdated", () => {
     expect(updates).not.toHaveProperty("approvedEffectiveDate");
     expect(updates.makoChangedDate).toBe(STATUS_CHANGED_AT);
     expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { proposedEffectiveDate: null, approvedEffectiveDate: null },
+      { proposedDate: null, approvedEffectiveDate: null },
+    ],
+    [{ proposedEffectiveDate: null }, { proposedDate: null }],
+    [{ approvedEffectiveDate: null }, { approvedEffectiveDate: null }],
+  ])("applies an explicit effective date clear %j", async (clearedDates, expectedUpdates) => {
+    const currentValues = {
+      submissionDate: "2026-11-05T16:15:00.000Z",
+      smartPackageDetailsChangedAt: "2026-11-05T16:59:00.000Z",
+    };
+    await handleChipSpaPackageDetailsUpdated(
+      createContext({
+        event: {
+          id: PACKAGE_ID,
+          spaWaiverId: EXTERNAL_ID,
+          origin: "SMART",
+          authority: "CHIP SPA",
+          operationType: "MSP_ADMINISTRATIVE_FIELD_UPDATED",
+          correlationId: event.correlationId,
+          createdAt: CREATED_AT,
+          status: "Intake Needed",
+          statusChangedAt: STATUS_CHANGED_AT,
+          initialSubmissionDate: event.initialSubmissionDate,
+          state: event.state,
+          ...clearedDates,
+        },
+        existence: {
+          mainById: packageById(currentValues),
+          mainBySpaWaiverId: packageSearch(currentValues),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+
+    const updates = updateItemSpy.mock.calls[0][3];
+    expect(updates).toMatchObject({ ...expectedUpdates, makoChangedDate: STATUS_CHANGED_AT });
+    for (const field of ["proposedDate", "approvedEffectiveDate"]) {
+      if (!(field in expectedUpdates)) expect(updates).not.toHaveProperty(field);
+    }
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
 
   it("tracks a newer unchanged snapshot without moving Latest Package Activity", async () => {
