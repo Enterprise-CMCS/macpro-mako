@@ -233,7 +233,7 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await expect(page.getByText("Submitted").first()).toBeVisible();
       await expect(page.getByText("Submitted - Intake Needed")).toHaveCount(0);
       await expect(
-        page.getByText(/Subsequent documentation uploaded By Stateuser Tester/),
+        page.getByText(/Subsequent Document\(s\) Uploaded By Stateuser Tester/),
       ).toBeVisible();
       await expect(page.getByRole("link", { name: "Withdraw Package" })).toHaveCount(0);
     });
