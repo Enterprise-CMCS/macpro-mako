@@ -1,6 +1,8 @@
 import * as os from "libs/opensearch-lib";
 import * as sink from "libs/sink-lib";
-import { opensearch, SEATOOL_STATUS, SMART_RECORD_TYPE } from "shared-types";
+import { TEST_STATE_SUBMITTER_USER } from "mocks";
+import { Action, opensearch, SEATOOL_STATUS, SMART_RECORD_TYPE } from "shared-types";
+import { getAvailableActions } from "shared-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
@@ -77,7 +79,7 @@ const packageById = (
 ): Awaited<ReturnType<typeof os.getItem>> =>
   ({
     found: true,
-    _id: PACKAGE_ID,
+    _id: overrides.id ?? PACKAGE_ID,
     _source: { ...packageDocument, ...overrides },
   }) as Awaited<ReturnType<typeof os.getItem>>;
 
@@ -86,7 +88,7 @@ const packageSearch = (
 ): Awaited<ReturnType<typeof os.search>> =>
   ({
     hits: {
-      hits: [{ _id: PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
+      hits: [{ _id: overrides.id ?? PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
     },
   }) as Awaited<ReturnType<typeof os.search>>;
 
@@ -105,6 +107,24 @@ const createContext = (
   kafkaTimestamp: Date.parse(event.createdAt),
   ...overrides,
 });
+
+const createWaiverContext = (
+  authority: "1915(b)" | "1915(c)",
+  eventOverrides: Partial<SmartOnemacEvent> = {},
+  documentOverrides: Partial<opensearch.main.Document> = {},
+): SmartOnemacEventContext => {
+  const id = "MD-1234.R01.01";
+  const document = { id, authority, actionType: "Amend", ...documentOverrides } as const;
+  return createContext({
+    event: { ...event, id, authority, ...eventOverrides },
+    existence: {
+      mainById: packageById(document),
+      mainBySpaWaiverId: packageSearch(document),
+      changelogById: emptySearch,
+    },
+    kafkaKey: id,
+  });
+};
 
 const updateItemSpy = vi.spyOn(os, "updateItem");
 const createItemSpy = vi.spyOn(os, "createItem");
@@ -354,6 +374,140 @@ describe("handleMspStatusUpdated", () => {
         raiWithdrawEnabled: false,
       }),
     );
+  });
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "projects %s status and final disposition without rewriting OneMAC history or waiver details",
+    async (authority) => {
+      const raiReceivedDate = "2026-09-03T18:00:00.000Z";
+      const document = { raiReceivedDate, actionType: "Amend" } as const;
+      const review = createWaiverContext(authority, { status: "Pending - Second Clock" }, document);
+      await handleMspStatusUpdated(review);
+
+      const reviewUpdates = updateItemSpy.mock.calls[0][3];
+      expect(reviewUpdates).toMatchObject({
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        stateStatus: "Under Review",
+        cmsStatus: "Pending",
+        secondClock: true,
+        statusDate: "2026-09-03T04:00:00.000Z",
+      });
+      for (const field of [
+        "authority",
+        "actionType",
+        "origin",
+        "makoChangedDate",
+        "submissionDate",
+        "raiReceivedDate",
+        "raiWithdrawnDate",
+        "leadAnalystName",
+        "subject",
+        "types",
+      ]) {
+        expect(reviewUpdates).not.toHaveProperty(field);
+      }
+
+      await handleMspStatusUpdated(createWaiverContext(authority, { status: "Approved" }));
+      expect(updateItemSpy.mock.calls[1][3]).toMatchObject({
+        stateStatus: "Approved",
+        cmsStatus: "Approved",
+        finalDispositionDate: "2026-09-03T04:00:00.000Z",
+        secondClock: false,
+      });
+      expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "reopens the %s response action only for an identifiable new RAI",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const raiSentDate = requestedDay;
+      const previousRai = { raiRecordId: "first-issued-rai", raiSentDate };
+      const nextRai = { raiRecordId: "second-issued-rai", raiSentDate };
+      const document = {
+        raiRequestedDate: "2026-09-03T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        raiWithdrawEnabled: true,
+        smartIssuedRai: { id: previousRai.raiRecordId, requestedDay },
+      };
+      const status = (raiRecords: { raiRecordId: string; raiSentDate: string | null }[]) => ({
+        status: "Pending RAI",
+        rai: { formalRaiRequested: true, raiRequestedDate: requestedDay, raiRecords },
+      });
+
+      await handleMspStatusUpdated(createWaiverContext(authority, status([previousRai]), document));
+      await handleMspStatusUpdated(
+        createWaiverContext(authority, status([previousRai, nextRai]), document),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+
+      const next = createWaiverContext(
+        authority,
+        status([nextRai, { raiRecordId: "draft-rai", raiSentDate: null }]),
+        document,
+      );
+      await handleMspStatusUpdated(next);
+      const updates = updateItemSpy.mock.calls[0][3];
+      expect(updates).toMatchObject({
+        stateStatus: "RAI Issued",
+        cmsStatus: "Pending - RAI",
+        raiReceivedDate: null,
+        raiWithdrawnDate: null,
+        raiWithdrawEnabled: false,
+        smartIssuedRai: { id: nextRai.raiRecordId, requestedDay },
+      });
+      expect(
+        getAvailableActions(TEST_STATE_SUBMITTER_USER, {
+          ...next.existence.mainById!._source,
+          ...updates,
+        }),
+      ).toContain(Action.RESPOND_TO_RAI);
+    },
+  );
+
+  it("retains a State package withdrawal request until SMART reports the waiver withdrawn", async () => {
+    const document = { seatoolStatus: SEATOOL_STATUS.WITHDRAW_REQUESTED, locked: true };
+    await handleMspStatusUpdated(createWaiverContext("1915(b)", {}, document));
+    expect(updateItemSpy).not.toHaveBeenCalled();
+
+    await handleMspStatusUpdated(createWaiverContext("1915(b)", { status: "Withdrawn" }, document));
+    expect(updateItemSpy.mock.calls[0][3]).toMatchObject({
+      stateStatus: "Package Withdrawn",
+      finalDispositionDate: "2026-09-03T04:00:00.000Z",
+    });
+  });
+
+  it("waits for a newer SMART RAI status before reopening a withdrawn 1915(b) response", async () => {
+    const document = {
+      seatoolStatus: SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED,
+      raiRequestedDate: "2026-09-03T04:00:00.000Z",
+      raiWithdrawnDate: "2026-09-03T20:30:00.000Z",
+      makoChangedDate: "2026-09-03T20:30:00.000Z",
+      locked: true,
+    };
+    const pendingRai = {
+      status: "Pending RAI",
+      rai: { formalRaiRequested: true, raiRequestedDate: "2026-09-03" },
+    };
+    await handleMspStatusUpdated(createWaiverContext("1915(b)", pendingRai, document));
+    expect(updateItemSpy).not.toHaveBeenCalled();
+
+    const accepted = createWaiverContext(
+      "1915(b)",
+      { ...pendingRai, statusChangedAt: "2026-09-03T20:35:00.000Z" },
+      document,
+    );
+    await handleMspStatusUpdated(accepted);
+    const updates = updateItemSpy.mock.calls[0][3];
+    expect(updates).toMatchObject({ stateStatus: "RAI Issued", locked: false });
+    expect(updates).not.toHaveProperty("raiWithdrawnDate");
+    expect(
+      getAvailableActions(TEST_STATE_SUBMITTER_USER, {
+        ...accepted.existence.mainById!._source,
+        ...updates,
+      }),
+    ).toContain(Action.RESPOND_TO_RAI);
   });
 
   it("does not regress a newer SMART status event", async () => {
