@@ -70,13 +70,9 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
         "Community Engagement Short-Term Hardship Exception",
       );
       await expect(page.getByRole("heading", { name: "New and Notable", level: 2 })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Medicaid.gov" })).toBeVisible();
       await expect(
-        page.getByText("Submitted requests appear on the SPAs dashboard as"),
-      ).toBeVisible();
-      await expect(
-        page.getByLabel("system-alert-banner").getByRole("link", {
-          name: "View Community Engagement FAQs",
-        }),
+        page.getByLabel("system-alert-banner").getByRole("link", { name: "Go to FAQs" }),
       ).toBeVisible();
       await expect(
         page.getByRole("main").getByRole("link", { name: "View Community Engagement FAQs" }),
