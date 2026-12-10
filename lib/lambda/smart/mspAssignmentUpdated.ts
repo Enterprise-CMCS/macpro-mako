@@ -30,7 +30,7 @@ const srtMemberSchema = z
 
 const assignmentUpdatedSchema = z
   .object({
-    authority: z.enum(["Medicaid SPA", "CHIP SPA"]),
+    authority: z.enum(["Medicaid SPA", "CHIP SPA", "1915(b)", "1915(c)"]),
     createdAt: isoDateTime,
     id: requiredString,
     operationType: z.literal("MSP_ASSIGNMENT_UPDATED"),
@@ -89,7 +89,7 @@ export const handleSmartAssignmentUpdated = async (
     return;
   }
 
-  // The shared identity path associates an existing package by SPA ID or
+  // The shared identity path associates an existing package by its ID or
   // creates a hidden reservation if SMART sends the assignment first.
   if (!(await persistSmartOnemacEvent(context))) return;
 
@@ -153,7 +153,9 @@ export const handleSmartAssignmentUpdated = async (
     reviewTeam: roster
       .filter((member) => member.isActive && !member.isCpoc)
       .map((member) => ({ name: member.fullName, email: member.email ?? "" })),
-    makoChangedDate: latestIsoDate(document.makoChangedDate, changedAt),
+    ...(event.authority === "1915(b)" || event.authority === "1915(c)"
+      ? {}
+      : { makoChangedDate: latestIsoDate(document.makoChangedDate, changedAt) }),
     changedDate: latestIsoDate(document.changedDate, changedAt),
     operationType: event.operationType,
   };
