@@ -106,7 +106,7 @@ describe("Attachment archive state machine", () => {
     expect(definitionString).toContain('"ErrorEquals":["States.ALL"]');
   });
 
-  it("wraps the archive worker with the CrowdStrike Falcon sensor using deploy-time secret references", () => {
+  it("wraps the archive worker with the CrowdStrike Falcon sensor using ECS secret injection", () => {
     const template = buildTemplate();
     template.resourceCountIs("AWS::SecretsManager::Secret", 0);
 
@@ -150,13 +150,24 @@ describe("Attachment archive state machine", () => {
       expect.arrayContaining([
         { Name: "TZ", Value: "America/New_York" },
         {
-          Name: "FALCONCTL_OPTS",
-          Value:
-            "--provisioning-token={{resolve:secretsmanager:crowdstrike/falcon:SecretString:provisioningToken::}} " +
-            "--tags=onemac,main,mako-main-api-attachment-archive " +
-            "--cid={{resolve:secretsmanager:crowdstrike/falcon:SecretString:cid::}}",
+          Name: "FALCON_TAGS",
+          Value: "onemac,main,mako-main-api-attachment-archive",
         },
       ]),
     );
+    expect(worker?.Environment).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          Name: "FALCONCTL_OPTS",
+        }),
+      ]),
+    );
+    const secretNames = worker?.Secrets?.map((secret: { Name: string }) => secret.Name);
+    expect(secretNames).toEqual(
+      expect.arrayContaining(["FALCON_CID", "FALCON_PROVISIONING_TOKEN"]),
+    );
+    const secretsJson = JSON.stringify(worker?.Secrets);
+    expect(secretsJson).toContain("crowdstrike/falcon:cid::");
+    expect(secretsJson).toContain("crowdstrike/falcon:provisioningToken::");
   });
 });
