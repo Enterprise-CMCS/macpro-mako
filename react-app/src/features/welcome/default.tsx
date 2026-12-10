@@ -1,6 +1,5 @@
 import * as Heroicons from "@heroicons/react/24/outline";
 import { Link } from "react-router";
-import { CE_HARDSHIP_EXCEPTION_LABEL, CE_HARDSHIP_KIND_LABELS } from "shared-types";
 
 import * as C from "@/components";
 import { Button } from "@/components";
@@ -116,14 +115,21 @@ export const Welcome = () => {
             <CardWithTopBorder className="">
               <div className="space-y-8 py-5 pl-6 pr-6 md:pr-20">
                 <article className="space-y-2">
-                  <h3 className="font-bold">Community Engagement Short-Term Hardship Exception</h3>
+                  <h3 className="font-bold">
+                    Community Engagement Short-Term Hardship Exception Requests
+                  </h3>
                   <p>
-                    State users can submit a Community Engagement Short-Term Hardship Exception from
-                    the Medicaid SPA submission flow. Choose {CE_HARDSHIP_KIND_LABELS.CE_SADE},{" "}
-                    {CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT}, or {CE_HARDSHIP_KIND_LABELS.CE_NEA},
-                    and enter a submission ID in the format SS-CE-YY-### (for example,
-                    MD-CE-26-001). Submitted requests appear on the SPAs dashboard as{" "}
-                    {CE_HARDSHIP_EXCEPTION_LABEL} with a Request Type.
+                    OneMAC now supports the submission of Community Engagement Short-Term Hardship
+                    Exception Requests. For more information about Community Engagement, visit{" "}
+                    <a
+                      href="https://www.medicaid.gov/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-[#0071bc]"
+                    >
+                      Medicaid.gov
+                    </a>
+                    .
                   </p>
                   <Link
                     to="/faq/centra-id-format"
