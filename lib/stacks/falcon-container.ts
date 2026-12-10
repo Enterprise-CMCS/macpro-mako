@@ -25,7 +25,7 @@ export const FALCON_INIT_ENTRY_POINT = [
 
 /** x86_64 Falcon wrapper. It assembles FALCONCTL_OPTS from ECS-injected secrets at startup. */
 export const FALCON_APP_ENTRY_POINT = [
-  "/bin/bash",
+  "/bin/sh",
   "-c",
   'export FALCONCTL_OPTS="--provisioning-token=${FALCON_PROVISIONING_TOKEN} --tags=${FALCON_TAGS} --cid=${FALCON_CID}"; exec /tmp/CrowdStrike/rootfs/lib64/ld-linux-x86-64.so.2 --library-path /tmp/CrowdStrike/rootfs/lib64 /tmp/CrowdStrike/rootfs/bin/bash /tmp/CrowdStrike/rootfs/entrypoint-ecs.sh "$@"',
   "--",
