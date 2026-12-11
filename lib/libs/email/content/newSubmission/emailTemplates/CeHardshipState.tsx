@@ -23,7 +23,12 @@ export const CeHardshipStateEmail = (props: {
       applicationEndpointUrl={variables.applicationEndpointUrl}
       footerContent={<BasicFooter />}
     >
-      <LoginInstructions appEndpointURL={variables.applicationEndpointUrl} useThisLink onSpaTab />
+      <LoginInstructions
+        appEndpointURL={variables.applicationEndpointUrl}
+        useThisLink
+        onSpaTab
+        omitEua
+      />
       <PackageDetails
         details={{
           State: variables.territory,

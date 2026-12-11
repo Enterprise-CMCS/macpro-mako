@@ -99,10 +99,12 @@ const LoginInstructions = ({
   appEndpointURL,
   useThisLink,
   onSpaTab,
+  omitEua,
 }: {
   appEndpointURL: string;
   useThisLink?: boolean;
   onSpaTab?: boolean;
+  omitEua?: boolean;
 }) => (
   <ul style={{ marginLeft: "-20px" }}>
     <li>
@@ -113,8 +115,7 @@ const LoginInstructions = ({
     </li>
     <li>
       <Text style={styles.text.description}>
-        If you are not already logged in, please click the "Login" link at the top of the page and
-        log in using your Enterprise User Administration (EUA) credentials.
+        {`If you are not already logged in, please click the "Login" link at the top of the page and log in using your ${omitEua ? "" : "Enterprise User Administration (EUA) "}credentials.`}
       </Text>
     </li>
     <li>
