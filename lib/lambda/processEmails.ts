@@ -22,7 +22,7 @@ import { sendUserRoleEmails } from "./processUserRoleEmails";
 import { adjustTimestamp } from "./utils";
 
 /** CEntra shares migration.cdc; OneMAC must not send confirmation mail for these events. */
-const CENTRA_EMAIL_SKIP_EVENTS = new Set(["ce-record-submitted", "ce-subsequent-documents"]);
+const CENTRA_EMAIL_SKIP_EVENTS = new Set(["ce-subsequent-documents"]);
 
 class TemporaryError extends Error {
   constructor(message: string) {
@@ -234,8 +234,8 @@ export async function processRecord(kafkaRecord: KafkaRecord, config: ProcessEma
     return;
   }
 
-  // CEntra events share migration.cdc with SPA/waiver traffic. OneMAC does not send
-  // confirmation emails for them; downstream systems notify using submitter fields.
+  // CEntra events share migration.cdc with SPA/waiver traffic. OneMAC emails the submitter
+  // for ce-record-submitted only.
   if (CENTRA_EMAIL_SKIP_EVENTS.has(parsedValue.event)) {
     console.log(`CEntra event ${parsedValue.event} has no OneMAC email support. Doing nothing.`);
     return;
