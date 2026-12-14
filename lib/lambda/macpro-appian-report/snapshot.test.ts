@@ -77,11 +77,18 @@ describe("complete source snapshots", () => {
         ),
       )
       .mockResolvedValueOnce(page([{ id: "MD-26-0001", deleted: false }], "seatool"));
-    scroll.mockResolvedValue(page([], "seatool"));
+    scroll.mockResolvedValueOnce(page([], "appian")).mockResolvedValueOnce(page([], "seatool"));
     const snapshot = await loadSnapshot();
     expect(snapshot.seatoolIds).toEqual(new Set(["MD-26-0001"]));
-    expect(scroll).toHaveBeenCalled();
+    expect(scroll).toHaveBeenNthCalledWith(1, {
+      body: { scroll_id: "appian", scroll: "2m" },
+    });
+    expect(scroll).toHaveBeenNthCalledWith(2, {
+      body: { scroll_id: "seatool", scroll: "2m" },
+    });
     expect(clearScroll).toHaveBeenCalledTimes(2);
+    expect(clearScroll).toHaveBeenNthCalledWith(1, { body: { scroll_id: ["appian"] } });
+    expect(clearScroll).toHaveBeenNthCalledWith(2, { body: { scroll_id: ["seatool"] } });
     expect(mockedAdmin.disconnect).toHaveBeenCalled();
   });
 

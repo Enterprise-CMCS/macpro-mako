@@ -107,11 +107,11 @@ async function readProjection<T>(index: string, schema: z.ZodType<T>): Promise<T
       if (!scrollId) {
         throw new Error(`Projection search has no scroll cursor: ${index}`);
       }
-      response = await client.scroll({ scroll_id: scrollId, scroll: "2m" });
+      response = await client.scroll({ body: { scroll_id: scrollId, scroll: "2m" } });
     }
   } finally {
     if (scrollId) {
-      await client.clearScroll({ scroll_id: scrollId });
+      await client.clearScroll({ body: { scroll_id: [scrollId] } });
     }
   }
 }

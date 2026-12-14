@@ -112,6 +112,8 @@ at the start of the comparison. The handler refreshes and fully scrolls both
 indices, rejecting absent/empty projections, missing offsets, timed-out/partial
 searches, malformed documents, and invalid eligible submission dates. A source
 failure produces an INCOMPLETE diagnostic, never a successful empty CSV.
+Scroll reads and cleanup send cursor IDs in the request body so both operations
+use the exact `/_search/scroll` endpoint permitted by the report role.
 Quiet dev data is not treated as an outage simply because no records changed.
 The two systems are not read in a single transaction; changes during a run can
 appear in a later report.
