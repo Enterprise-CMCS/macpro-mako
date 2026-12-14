@@ -28,6 +28,7 @@ import {
   getLegacyAttachmentMirrorBuckets,
   getSharedAttachmentReadBucket,
 } from "./legacy-attachment-bucket-map";
+import { createMacproAppianDailyReport } from "./macpro-appian-daily-report";
 import {
   buildSeatoolMissingRecordEscalationEnvironment,
   createSeatoolMissingRecordEscalationDailySchedule,
@@ -204,6 +205,21 @@ export class Api extends cdk.NestedStack {
     const archiveWriteBucketArn = archiveBucket.bucketArn;
     const archiveBaseReadBucketName = archiveBaseReadBucket.name;
     const archiveBaseReadBucketArn = archiveBaseReadBucket.arn;
+
+    createMacproAppianDailyReport(this, {
+      project,
+      stage,
+      brokerString,
+      indexNamespace,
+      openSearchDomainArn,
+      openSearchDomainEndpoint,
+      reportBucket: archiveBucket,
+      emailAddressLookupSecretName,
+      alertsTopic,
+      vpc,
+      privateSubnets,
+      lambdaSecurityGroup,
+    });
 
     // Define IAM role
     const lambdaRole = new cdk.aws_iam.Role(this, "LambdaExecutionRole", {
