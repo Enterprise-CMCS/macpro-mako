@@ -1,10 +1,10 @@
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { SendRawEmailCommand, SESClient } from "@aws-sdk/client-ses";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { getSecret } from "shared-utils";
 import { z } from "zod";
 
-import { comparePackages, requireEnv } from "./macpro-appian-report/model";
+import { comparePackages, reportSourceSchema, requireEnv } from "./macpro-appian-report/model";
 import { loadSnapshot } from "./macpro-appian-report/snapshot";
 import { formatEasternCalendarDatePath } from "./seatool-missing-record/cadence";
 
@@ -22,6 +22,7 @@ const configuration = z.object({
     ready: z.boolean(),
   }),
 });
+const invocation = z.object({ mode: z.enum(["daily", "inspect"]).default("daily") }).strict();
 
 function csvCell(value: string | number): string {
   const raw = String(value);
@@ -80,10 +81,14 @@ async function sendReport(
   return response.MessageId;
 }
 
-export async function handler() {
+export async function handler(event: unknown = {}) {
+  const { mode } = invocation.parse(event);
   const stage = requireEnv("STAGE_NAME");
-  if (stage !== "main") {
-    throw new Error("MacPro Appian daily reporting is enabled only on main");
+  const sourceSchema = reportSourceSchema(stage);
+  if (!sourceSchema) {
+    throw new Error(
+      "MacPro Appian daily reporting is enabled only on main, val, or the dedicated validation stage",
+    );
   }
   const bucket = requireEnv("MACPRO_APPIAN_REPORT_BUCKET_NAME");
   const config = configuration.parse(
@@ -94,6 +99,26 @@ export async function handler() {
   z.string().email().parse(email);
   const { to, ready } = config.macproAppianDailyReport;
   const now = new Date();
+  if (mode === "inspect") {
+    const snapshot = await loadSnapshot();
+    const digest = (ids: string[]) =>
+      createHash("sha256")
+        .update([...new Set(ids)].sort().join("\n"))
+        .digest("hex");
+    return {
+      status: "INSPECTION_ONLY",
+      bootstrapCertified: ready,
+      stage,
+      sourceSchema,
+      generatedAt: now.toISOString(),
+      appianPackageCount: snapshot.appian.length,
+      seatoolPresenceCount: snapshot.seatoolIds.size,
+      appianIdDigest: digest(snapshot.appian.map((pkg) => pkg.id)),
+      seatoolIdDigest: digest([...snapshot.seatoolIds]),
+      offsets: snapshot.offsets,
+      comparison: comparePackages(snapshot.appian, snapshot.seatoolIds, now, stage),
+    };
+  }
   const { year, month, day } = formatEasternCalendarDatePath(now);
   const prefix = `macpro-appian-daily-report/${stage}/${year}/${month}/${day}`;
   const marker = `${prefix}/sent.json`;
@@ -168,7 +193,7 @@ export async function handler() {
   const summary = {
     status: "COMPLETE",
     stage,
-    sourceSchema: requireEnv("MACPRO_APPIAN_SOURCE_SCHEMA"),
+    sourceSchema,
     generatedAt: now.toISOString(),
     seatoolPresenceCount: snapshot.seatoolIds.size,
     offsets: snapshot.offsets,

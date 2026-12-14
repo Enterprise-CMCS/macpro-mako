@@ -11,14 +11,18 @@
 
 This file maps AWS Lambda CloudWatch log sources to the Splunk `source` names used in searches.
 
-### Main-only MacPro Appian comparison
+### Nonproduction MacPro Appian comparison
 
-| Lambda Name                              | cloudenv | source                                               |
-| ---------------------------------------- | -------- | ---------------------------------------------------- |
-| mako-main-api-sinkMacproComparison       | dev      | /aws/lambda/mako-main-api-sinkMacproComparison       |
-| mako-main-api-runMacproAppianDailyReport | dev      | /aws/lambda/mako-main-api-runMacproAppianDailyReport |
+| Lambda Name                                                    | cloudenv | source                                                                     |
+| -------------------------------------------------------------- | -------- | -------------------------------------------------------------------------- |
+| mako-main-api-sinkMacproComparison                             | dev      | /aws/lambda/mako-main-api-sinkMacproComparison                             |
+| mako-main-api-runMacproAppianDailyReport                       | dev      | /aws/lambda/mako-main-api-runMacproAppianDailyReport                       |
+| mako-val-api-sinkMacproComparison                              | impl     | /aws/lambda/mako-val-api-sinkMacproComparison                              |
+| mako-val-api-runMacproAppianDailyReport                        | impl     | /aws/lambda/mako-val-api-runMacproAppianDailyReport                        |
+| mako-macpro-appian-daily-report-api-sinkMacproComparison       | dev      | /aws/lambda/mako-macpro-appian-daily-report-api-sinkMacproComparison       |
+| mako-macpro-appian-daily-report-api-runMacproAppianDailyReport | dev      | /aws/lambda/mako-macpro-appian-daily-report-api-runMacproAppianDailyReport |
 
-These functions are not provisioned on val, production, or feature branches.
+These functions are not provisioned on production or unrelated feature branches.
 
 ### Existing Lambda sources
 

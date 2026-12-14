@@ -1,6 +1,6 @@
 import * as cdk from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createMacproAppianDailyReport } from "./macpro-appian-daily-report";
 
@@ -31,8 +31,8 @@ function synth(stage: string) {
   return Template.fromStack(stack);
 }
 
-describe("dev-only MacPro Appian report infrastructure", () => {
-  for (const stage of ["val", "production", "feature-report"]) {
+describe("nonproduction MacPro Appian report infrastructure", () => {
+  for (const stage of ["production", "feature-report"]) {
     it(`creates no report resources on ${stage}`, () => {
       const template = synth(stage);
       template.resourceCountIs("AWS::Lambda::Function", 0);
@@ -41,11 +41,20 @@ describe("dev-only MacPro Appian report infrastructure", () => {
     });
   }
 
-  it("adds independent replay consumers and one daily report on main, without Step Functions", () => {
-    const template = synth("main");
+  it.each([
+    ["main", "MACPROTEST1"],
+    ["val", "MACPROVAL0"],
+    ["macpro-appian-daily-report", "MACPROTEST1"],
+  ])("adds isolated replay consumers and a daily report on %s for %s", (stage, schema) => {
+    const template = synth(stage);
     template.resourceCountIs("AWS::Lambda::Function", 2);
     template.resourceCountIs("AWS::Lambda::EventSourceMapping", 2);
     template.resourceCountIs("AWS::StepFunctions::StateMachine", 0);
+    const policies = JSON.stringify(template.findResources("AWS::IAM::Policy"));
+    expect(policies).toContain(`/macpro-appian-daily-report/${stage}/*`);
+    if (stage !== "main") {
+      expect(policies).not.toContain("/macpro-appian-daily-report/main/*");
+    }
     template.hasResourceProperties("AWS::Lambda::EventSourceMapping", {
       Topics: ["aws.ksqldb.seatool.agg.State_Plan"],
       StartingPosition: "TRIM_HORIZON",
@@ -61,12 +70,12 @@ describe("dev-only MacPro Appian report infrastructure", () => {
       Target: { RetryPolicy: { MaximumRetryAttempts: 0 }, DeadLetterConfig: Match.anyValue() },
     });
     template.hasResourceProperties("AWS::Lambda::Function", {
-      FunctionName: "mako-main-api-runMacproAppianDailyReport",
+      FunctionName: `mako-${stage}-api-runMacproAppianDailyReport`,
       ReservedConcurrentExecutions: 1,
       Environment: {
         Variables: Match.objectLike({
-          STAGE_NAME: "main",
-          MACPRO_APPIAN_SOURCE_SCHEMA: "MACPROTEST1",
+          STAGE_NAME: stage,
+          MACPRO_APPIAN_SOURCE_SCHEMA: schema,
         }),
       },
     });

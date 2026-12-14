@@ -2,9 +2,15 @@
 
 ## Scope and safety
 
-This feature provisions resources **only for OneMAC `main` (dev)**. Both ingestion
-and report handlers also reject other stages at runtime. There is no val or
-production activation in this change, and no per-package Step Function.
+This feature provisions resources only for OneMAC `main` (shared dev), `val`,
+and the dedicated `macpro-appian-daily-report` ephemeral dev validation stage.
+Both handlers reject production and every other feature stage at runtime.
+There is no production activation or per-package Step Function.
+
+The expected source schema is `MACPROTEST1` for shared/ephemeral dev and
+`MACPROVAL0` for val. Re-verify the actual upstream connector configuration
+before certification. Allowing val in code does not deploy the main-based
+feature branch over val: promote and review through the normal val path.
 
 The existing OneMAC missing-record escalation, status-mismatch report, and
 `seatool-compare` individual alerts are unchanged. This report never looks up
@@ -13,10 +19,10 @@ submission-user recipients or falls back to existing business mailboxes.
 Source projections are independent of OneMAC's main index, whose package
 visibility filters make it unsuitable as a complete SEA Tool presence list:
 
-| Source                       | Topic                               | Projection                        | Consumer group                                |
-| ---------------------------- | ----------------------------------- | --------------------------------- | --------------------------------------------- |
-| MacPro Appian, `MACPROTEST1` | `aws.appian.cmcs.MCP_SPA_PCKG`      | `<indexNamespace>macproappian`    | `--mako--main--macpro-appian-report-packages` |
-| Full SEA Tool presence       | `aws.ksqldb.seatool.agg.State_Plan` | `<indexNamespace>seatoolpresence` | `--mako--main--macpro-appian-report-seatool`  |
+| Source                 | Topic                               | Projection                        | Consumer group                                   |
+| ---------------------- | ----------------------------------- | --------------------------------- | ------------------------------------------------ |
+| MacPro Appian packages | `aws.appian.cmcs.MCP_SPA_PCKG`      | `<indexNamespace>macproappian`    | `--mako--<stage>--macpro-appian-report-packages` |
+| Full SEA Tool presence | `aws.ksqldb.seatool.agg.State_Plan` | `<indexNamespace>seatoolpresence` | `--mako--<stage>--macpro-appian-report-seatool`  |
 
 These are operational Kafka projections, **not direct database queries**.
 Consumer catch-up does not prove that the upstream JDBC/source connector is
@@ -24,7 +30,7 @@ healthy or that historical records have all been published.
 
 ## Configuration and initial bootstrap
 
-After review, merge, and authorized deployment, an operator must configure the
+Before authorized deployment, an operator must configure the
 existing `emailAddresses` Secrets Manager secret. Preserve its other fields and
 the existing `sourceEmail`; add only:
 
@@ -69,9 +75,36 @@ Until certification, the daily run sends **INCOMPLETE**, not a zero-discrepancy
 report. It records incomplete evidence and fails for monitoring. Neither
 certification nor a live deployment has been performed merely by merging code.
 
+### No-send bootstrap inspection
+
+After confirming the CLI is using the intended nonproduction account, invoke
+the dedicated ephemeral dev function with:
+
+```bash
+aws lambda invoke \
+  --region us-east-1 \
+  --function-name mako-macpro-appian-daily-report-api-runMacproAppianDailyReport \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"mode":"inspect"}' \
+  inspection.json
+```
+
+Inspect both the invoke metadata (`FunctionError` must be absent) and response.
+This explicit mode returns `INSPECTION_ONLY`, the current certification flag,
+source counts/offsets, comparison results, and ID inventory digests. It works
+with `ready: false`, but never sends email, writes report/sent objects, or
+certifies the bootstrap. Source failures still fail the invocation.
+
+Inventory digests are SHA-256 of unique string IDs, sorted lexicographically,
+joined with LF, with no trailing LF. Reconcile them and current candidate
+results against trusted source inventories; counts alone can match by accident.
+Preserve the inspection evidence securely and remove local package-data files
+when finished. Substitute the corresponding main/val function only after its
+approved deployment.
+
 ## Daily behavior and preserved eligibility
 
-Scheduler invokes `mako-main-api-runMacproAppianDailyReport` at **8 AM
+Scheduler invokes `mako-<stage>-api-runMacproAppianDailyReport` at **8 AM
 America/New_York**, including DST adjustments.
 
 For each run, both consumers must be committed through high-water marks captured
@@ -105,7 +138,7 @@ escapes cells and neutralizes spreadsheet formulas.
 The existing attachment-archive bucket stores a restricted report prefix:
 
 ```text
-macpro-appian-daily-report/main/YYYY/MM/DD/
+macpro-appian-daily-report/<stage>/YYYY/MM/DD/
   missing-packages.csv
   summary.json
   sent.json
@@ -165,7 +198,8 @@ With explicit approval for deployment, configuration, and test sends:
 6. Observe the actual scheduled daily run, S3 evidence, SES acceptance, and inbox
    delivery; confirm existing individual alert routing is unchanged.
 
-Val and production require a separate reviewed activation change, their own
-source/config/retention certification, and approved observer recipients. The
-investigated schemas were `MACPROVAL0` and `MACPROP`, respectively; re-verify at
-rollout. Do not disable or replace production individual alerts in this phase.
+Val requires reviewed promotion/deployment, its own source/config/retention
+certification, and approved observer recipients. Production remains blocked in
+code and requires a separate reviewed activation change. The investigated
+production schema was `MACPROP`; re-verify at rollout. Do not disable or replace
+production individual alerts in this phase.

@@ -2,11 +2,19 @@ import { KafkaEvent } from "shared-types";
 import { z } from "zod";
 
 import { getClient } from "../libs/opensearch-lib";
-import { projectRecord, requireEnv, sourceIndex, SOURCES } from "./macpro-appian-report/model";
+import {
+  projectRecord,
+  reportSourceSchema,
+  requireEnv,
+  sourceIndex,
+  SOURCES,
+} from "./macpro-appian-report/model";
 
 export const handler = async (event: KafkaEvent): Promise<void> => {
-  if (requireEnv("STAGE_NAME") !== "main") {
-    throw new Error("MacPro Appian report ingestion is enabled only on main");
+  if (!reportSourceSchema(requireEnv("STAGE_NAME"))) {
+    throw new Error(
+      "MacPro Appian report ingestion is enabled only on main, val, or the dedicated validation stage",
+    );
   }
   const client = await getClient(requireEnv("osDomain"));
   if (Object.values(event.records).every((records) => records.length === 0)) {

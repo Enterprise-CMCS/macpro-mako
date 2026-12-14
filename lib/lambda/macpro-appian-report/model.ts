@@ -15,6 +15,16 @@ export const SOURCES = {
   },
 } as const;
 
+const reportSourceSchemas = new Map([
+  ["main", "MACPROTEST1"],
+  ["val", "MACPROVAL0"],
+  ["macpro-appian-daily-report", "MACPROTEST1"],
+]);
+
+export function reportSourceSchema(stage: string): string | undefined {
+  return reportSourceSchemas.get(stage);
+}
+
 export const appianPackageSchema = z.object({
   id: z.string().min(1),
   spaId: z.string(),

@@ -4,7 +4,7 @@ import { Construct } from "constructs";
 import { join } from "path";
 
 import { commonBundlingOptions } from "../config/bundling-config";
-import { SOURCES } from "../lambda/macpro-appian-report/model";
+import { reportSourceSchema, SOURCES } from "../lambda/macpro-appian-report/model";
 
 export interface MacproAppianDailyReportProps {
   project: string;
@@ -25,7 +25,8 @@ export function createMacproAppianDailyReport(
   parent: Construct,
   props: MacproAppianDailyReportProps,
 ): void {
-  if (props.stage !== "main") {
+  const sourceSchema = reportSourceSchema(props.stage);
+  if (!sourceSchema) {
     return;
   }
   const scope = new Construct(parent, "MacproAppianDailyReport");
@@ -65,7 +66,7 @@ export function createMacproAppianDailyReport(
     brokerString: props.brokerString,
     emailAddressLookupSecretName: props.emailAddressLookupSecretName,
     MACPRO_APPIAN_REPORT_BUCKET_NAME: props.reportBucket.bucketName,
-    MACPRO_APPIAN_SOURCE_SCHEMA: "MACPROTEST1",
+    MACPRO_APPIAN_SOURCE_SCHEMA: sourceSchema,
   });
   const indices = Object.values(SOURCES).map(
     (source) => `${props.openSearchDomainArn}/${props.indexNamespace}${source.index}`,
@@ -121,8 +122,9 @@ export function createMacproAppianDailyReport(
     "EmailConfiguration",
     props.emailAddressLookupSecretName,
   ).grantRead(report);
-  props.reportBucket.grantRead(report, "macpro-appian-daily-report/main/*");
-  props.reportBucket.grantPut(report, "macpro-appian-daily-report/main/*");
+  const reportPrefix = `macpro-appian-daily-report/${props.stage}/*`;
+  props.reportBucket.grantRead(report, reportPrefix);
+  props.reportBucket.grantPut(report, reportPrefix);
   report.addToRolePolicy(
     new cdk.aws_iam.PolicyStatement({
       actions: ["ses:SendRawEmail"],
@@ -147,7 +149,8 @@ export function createMacproAppianDailyReport(
   deadLetterQueue.grantSendMessages(scheduleRole);
   new cdk.aws_scheduler.CfnSchedule(scope, "DailySchedule", {
     name: `${props.project}-${props.stage}-macpro-appian-daily-report`,
-    description: "Dev-only diagnostic Appian / SEA Tool comparison; existing alerts unchanged.",
+    description:
+      "Nonproduction diagnostic Appian / SEA Tool comparison; existing alerts unchanged.",
     flexibleTimeWindow: { mode: "OFF" },
     scheduleExpression: "cron(0 8 * * ? *)",
     scheduleExpressionTimezone: "America/New_York",

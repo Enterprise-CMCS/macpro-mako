@@ -79,9 +79,47 @@ describe("dev-only MacPro Appian daily email", () => {
     expect(sesSend).not.toHaveBeenCalled();
   });
 
-  it("refuses val and production, even when manually invoked", async () => {
+  it("refuses production, even when manually invoked", async () => {
     vi.stubEnv("STAGE_NAME", "production");
     await expect(handler()).rejects.toThrow(/main/);
+    expect(sesSend).not.toHaveBeenCalled();
+  });
+
+  it.each(["val", "macpro-appian-daily-report"])(
+    "supports observer-only reporting on %s",
+    async (stage) => {
+      vi.stubEnv("STAGE_NAME", stage);
+      await expect(handler()).resolves.toMatchObject({ status: "SENT" });
+      const input = (sesSend.mock.calls[0][0] as SendRawEmailCommand).input;
+      expect(input.Destinations).toEqual(["observer@example.com"]);
+      expect(Buffer.from(input.RawMessage!.Data!).toString("utf8")).toContain(`[${stage}]`);
+      expect(
+        s3Send.mock.calls.some(
+          ([command]) =>
+            command instanceof PutObjectCommand &&
+            command.input.Key?.startsWith(`macpro-appian-daily-report/${stage}/`),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it("inspects uncertified bootstrap without sending email, setting a marker, or bypassing source errors", async () => {
+    vi.mocked(getSecret).mockResolvedValue(
+      JSON.stringify({
+        ...config,
+        macproAppianDailyReport: { to: ["observer@example.com"], ready: false },
+      }),
+    );
+    await expect(handler({ mode: "inspect" })).resolves.toMatchObject({
+      status: "INSPECTION_ONLY",
+      bootstrapCertified: false,
+      appianPackageCount: 0,
+      seatoolPresenceCount: 0,
+    });
+    expect(s3Send).not.toHaveBeenCalled();
+    expect(sesSend).not.toHaveBeenCalled();
+    vi.mocked(loadSnapshot).mockRejectedValue(new Error("not caught up"));
+    await expect(handler({ mode: "inspect" })).rejects.toThrow(/caught up/);
     expect(sesSend).not.toHaveBeenCalled();
   });
 
