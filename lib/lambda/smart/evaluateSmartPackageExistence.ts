@@ -1,7 +1,9 @@
 import * as os from "libs/opensearch-lib";
 import { getDomainAndNamespace } from "libs/utils";
+import type { opensearch } from "shared-types";
 
 import { SmartOnemacEvent } from "./parseSmartOnemacEvent";
+import { getSearchHits } from "./smartEventHelpers";
 
 export interface SmartPackageExistence {
   mainById: Awaited<ReturnType<typeof os.getItem>>;
@@ -32,7 +34,14 @@ export const evaluateSmartPackageExistence = async (
     os.getItem(domain, mainIndex, documentId),
     os.search(domain, mainIndex, {
       query: {
-        term: { spaWaiverId: event.spaWaiverId },
+        bool: {
+          // Existing indices can map spaWaiverId as text with a keyword subfield.
+          should: [
+            { term: { spaWaiverId: event.spaWaiverId } },
+            { term: { "spaWaiverId.keyword": event.spaWaiverId } },
+          ],
+          minimum_should_match: 1,
+        },
       },
     }),
     os.search(domain, changelogIndex, {
@@ -47,5 +56,16 @@ export const evaluateSmartPackageExistence = async (
     }),
   ]);
 
-  return { mainById, mainBySpaWaiverId, changelogById };
+  const exactMatches = getSearchHits<opensearch.main.Document>(mainBySpaWaiverId).filter(
+    ({ _source }) => _source.spaWaiverId === event.spaWaiverId,
+  );
+
+  return {
+    mainById,
+    mainBySpaWaiverId: mainBySpaWaiverId && {
+      ...mainBySpaWaiverId,
+      hits: { ...mainBySpaWaiverId.hits, hits: exactMatches },
+    },
+    changelogById,
+  };
 };

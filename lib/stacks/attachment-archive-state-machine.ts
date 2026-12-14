@@ -2,8 +2,10 @@ import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
 
 import { buildAttachmentArchiveWorkerPolicyStatements } from "./attachment-archive-integrity";
+import { addFalconAppContainer } from "./falcon-container";
 
 export const ATTACHMENT_ARCHIVE_WORKER_TASK_TIMEOUT = cdk.Duration.minutes(15);
+export const ATTACHMENT_ARCHIVE_WORKER_COMMAND = ["bun", "worker/index.ts"] as const;
 
 export function createAttachmentArchiveStateMachine(
   scope: Construct,
@@ -50,9 +52,10 @@ export function createAttachmentArchiveStateMachine(
     },
   );
 
+  const archiveWorkerClusterName = `${project}-${stage}-${stack}-attachment-archive`;
   const archiveWorkerCluster = new cdk.aws_ecs.Cluster(scope, "AttachmentArchiveCluster", {
     vpc,
-    clusterName: `${project}-${stage}-${stack}-attachment-archive`,
+    clusterName: archiveWorkerClusterName,
   });
 
   const archiveWorkerTaskRole = new cdk.aws_iam.Role(scope, "AttachmentArchiveWorkerTaskRole", {
@@ -77,13 +80,21 @@ export function createAttachmentArchiveStateMachine(
       cpu: 1024,
       memoryLimitMiB: 4096,
       taskRole: archiveWorkerTaskRole,
+      runtimePlatform: {
+        cpuArchitecture: cdk.aws_ecs.CpuArchitecture.X86_64,
+        operatingSystemFamily: cdk.aws_ecs.OperatingSystemFamily.LINUX,
+      },
     },
   );
 
-  const archiveWorkerContainer = archiveWorkerTaskDefinition.addContainer(
+  const archiveWorkerContainer = addFalconAppContainer(
+    scope,
     "AttachmentArchiveWorkerContainer",
+    archiveWorkerTaskDefinition,
     {
       image: archiveWorkerImage,
+      // Must match the Dockerfile CMD; the Falcon entrypoint execs this command.
+      command: [...ATTACHMENT_ARCHIVE_WORKER_COMMAND],
       logging: new cdk.aws_ecs.AwsLogDriver({
         streamPrefix: "attachment-archive",
         logGroup: archiveWorkerLogGroup,
@@ -94,6 +105,7 @@ export function createAttachmentArchiveStateMachine(
         TZ: "America/New_York",
       },
     },
+    { stage, clusterName: archiveWorkerClusterName },
   );
 
   const markAttachmentArchiveFailedTask = new cdk.aws_stepfunctions_tasks.LambdaInvoke(

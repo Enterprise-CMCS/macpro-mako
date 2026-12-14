@@ -247,6 +247,26 @@ describe("package details", () => {
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
   });
 
+  it("displays cleared CHIP effective dates even when the record has old draft data", async () => {
+    setMockUsername(TEST_REVIEWER_USERNAME);
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      authority: "CHIP SPA",
+      seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+      proposedDate: null,
+      approvedEffectiveDate: null,
+      draft: {
+        data: { proposedEffectiveDate: 1774396800000 },
+      },
+    } as unknown as opensearch.main.Document);
+
+    for (const label of ["Proposed Effective Date", "Approved Effective Date"]) {
+      const field = screen.getByText(label).closest("dl");
+      expect(field).not.toBeNull();
+      expect(within(field!).getByText("-- --")).toBeInTheDocument();
+    }
+  });
+
   it("shows Amendment Title from saved draft data for App K draft packages", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 

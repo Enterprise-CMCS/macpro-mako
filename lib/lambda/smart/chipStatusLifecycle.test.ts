@@ -256,7 +256,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
     expect(history).toHaveLength(1);
   });
 
-  it("moves from Submitted through intake and review while preserving the State's latest activity", async () => {
+  it("moves from Submitted through intake to Pending while preserving the State's latest activity", async () => {
     expect(document).toMatchObject({
       authority: "CHIP SPA",
       origin: "OneMAC",
@@ -272,6 +272,8 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       stateStatus: "Under Review",
       cmsStatus: "Pending",
       secondClock: false,
+      locked: false,
+      initialIntakeNeeded: false,
     });
     expect(actions()).toEqual([Action.UPLOAD_SUBSEQUENT_DOCUMENTS, Action.WITHDRAW_PACKAGE]);
     expect(document.makoChangedDate).toBe(SUBMITTED_AT);
@@ -289,7 +291,7 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
   });
 
   it.each(["before", "after"])(
-    "supports response, withdrawal, resubmission, and another RAI with the toggle %s pending status",
+    "supports the RAI lifecycle with the toggle %s the Pending status update",
     async (toggleOrder) => {
       const originalDeadline = formatNinetyDaysDate(Date.parse(document.submissionDate));
       await consumeSmart("Pending", "2026-11-02T18:00:00.000Z");
@@ -329,13 +331,13 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         raiWithdrawEnabled: false,
       });
 
-      const enableToggle = () =>
-        consumeSmart("Pending", "2026-11-03T20:01:00.000Z", {
+      const enableToggle = (changedAt = "2026-11-03T20:01:00.000Z") =>
+        consumeSmart("Pending", changedAt, {
           operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
           raiId: "chip-rai-1",
           raiName: `${ID}-RAI-1`,
           raiWithdrawnToggle: true,
-          raiWithdrawnToggleDate: "2026-11-03T20:01:00.000Z",
+          raiWithdrawnToggleDate: changedAt,
         });
       const resumeReview = () =>
         consumeSmart("Pending", "2026-11-03T20:00:00.000Z", {
@@ -358,12 +360,27 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         secondClock: false,
         raiWithdrawEnabled: true,
         raiReceivedDate: "2026-11-03T19:00:00.000Z",
+        locked: false,
+        initialIntakeNeeded: false,
       });
       expect(actions()).toEqual([
         Action.UPLOAD_SUBSEQUENT_DOCUMENTS,
         Action.WITHDRAW_RAI,
         Action.WITHDRAW_PACKAGE,
       ]);
+
+      await consumeSmart("Pending", "2026-11-03T20:02:00.000Z", {
+        operationType: "MSP_RAI_WITHDRAWAL_TOGGLED",
+        raiId: "chip-rai-1",
+        raiName: `${ID}-RAI-1`,
+        raiWithdrawnToggle: false,
+        raiWithdrawnToggleDate: "2026-11-03T20:02:00.000Z",
+      });
+      expect(document.stateStatus).toBe("Under Review");
+      expect(actions()).toEqual([Action.UPLOAD_SUBSEQUENT_DOCUMENTS, Action.WITHDRAW_PACKAGE]);
+      const activeToggleDate = "2026-11-03T20:03:00.000Z";
+      await enableToggle(activeToggleDate);
+      expect(actions()).toContain(Action.WITHDRAW_RAI);
 
       applyStateAction("withdraw-rai", "2026-11-03T21:00:00.000Z", {
         attachments: { supportingDocumentation: {} },
@@ -375,6 +392,17 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         locked: true,
       });
       expect(actions()).toEqual([]);
+
+      const afterWithdrawal = { ...document };
+      // A duplicate status snapshot must not undo the newer State request.
+      await resumeReview();
+      expect(document).toEqual(afterWithdrawal);
+      await enableToggle(activeToggleDate);
+      expect(document).toEqual(afterWithdrawal);
+
+      // This older enable was never consumed before the State withdrew.
+      await enableToggle("2026-11-03T20:04:00.000Z");
+      expect(document).toEqual(afterWithdrawal);
 
       // SMART approves the withdrawal by returning to the prior RAI workflow.
       await consumeSmart("Pending RAI", "2026-11-04T17:00:00.000Z", {
@@ -393,6 +421,22 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
       });
       expect(document.raiReceivedDate).toBe("2026-11-04T18:00:00.000Z");
       await consumeSmart("Pending", "2026-11-04T19:00:00.000Z");
+
+      const afterResubmission = { ...document };
+      // An older review status must preserve the newer response and clock.
+      await resumeReview();
+      expect(document).toEqual(afterResubmission);
+      await enableToggle(activeToggleDate);
+      expect(document).toEqual(afterResubmission);
+      expect(actions()).not.toContain(Action.WITHDRAW_RAI);
+      // First delivery must also respect the newer State response, even though
+      // this event is newer than the last previously applied toggle.
+      await enableToggle("2026-11-04T17:59:00.000Z");
+      expect(document).toEqual(afterResubmission);
+      expect(actions()).not.toContain(Action.WITHDRAW_RAI);
+      await enableToggle("2026-11-04T19:01:00.000Z");
+      expect(document.raiWithdrawEnabled).toBe(true);
+      expect(actions()).toContain(Action.WITHDRAW_RAI);
 
       await consumeSmart("Pending RAI", "2026-11-05T17:00:00.000Z", {
         rai: { formalRaiRequested: true, raiRequestedDate: "2026-11-05" },
@@ -414,6 +458,11 @@ describe("CHIP lifecycle through SMART consumption and OneMAC action projections
         "respond-to-rai",
       ]);
       expect(history.filter((entry) => entry.isAdminChange).map((entry) => entry.event)).toEqual([
+        "toggle-withdraw-rai",
+        "toggle-withdraw-rai",
+        "toggle-withdraw-rai",
+        "toggle-withdraw-rai",
+        "toggle-withdraw-rai",
         "toggle-withdraw-rai",
       ]);
       expect(errorSpy).not.toHaveBeenCalled();
