@@ -11,9 +11,9 @@ const defaultApiNotificationHandler = http.get<any, NotifRequestBody>(
       [
         {
           notifId: "centra-oy2-43057",
-          header: "Community Engagement Short-Term Hardship Exception",
-          body: "State users can submit a Community Engagement Short-Term Hardship Exception from the Medicaid SPA submission flow. Use submission ID format SS-CE-YY-###, for example MD-CE-26-001.",
-          buttonText: "View Community Engagement FAQs",
+          header: "Community Engagement Short-Term Hardship Exception Requests",
+          body: "OneMAC now supports the submission of Community Engagement Short-Term Hardship Exception Requests.",
+          buttonText: "Go to FAQs",
           buttonLink: "/faq/centra-id-format",
           pubDate: new Date(now - 60_000).toISOString(),
           expDate: new Date(now + 1000 * 60 * 60 * 24 * 30).toISOString(),
