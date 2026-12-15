@@ -71,7 +71,10 @@ export const triggerGAEvent = (field: opensearch.main.Field, value: opensearch.F
   let eventValue: string;
 
   // Format the `value` parameter based on its data type.
-  if (typeof value === "string") {
+  if (field === C.SELECT_SUBMITTEDBY.field) {
+    // submitter names are personal data and must not reach analytics
+    eventValue = "(redacted)";
+  } else if (typeof value === "string") {
     eventValue = value;
   } else if (Array.isArray(value)) {
     // For a 'terms' filter, join the array. If empty, the filter was cleared.
