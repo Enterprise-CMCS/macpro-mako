@@ -9,7 +9,7 @@ import { OsFiltering } from "./Filtering";
 import { FilterChips } from "./Filtering";
 import { useOsContext } from "./Provider";
 import { OsTable } from "./Table";
-import { OsTableColumn } from "./types";
+import { OsTab, OsTableColumn } from "./types";
 import { useOsData, useOsUrl } from "./useOpensearch";
 
 const createLSColumns = (columns: OsTableColumn[]): string[] =>
@@ -21,10 +21,12 @@ export const OsMainView: FC<{ columns: OsTableColumn[] }> = (props) => {
   const osData = useOsData();
   const currentTab = osData.state.tab;
 
-  const [localStorageCol, setLocalStorageCol] = useLocalStorage("osColumnsV2", {
-    spas: createLSColumns(props.columns),
-    waivers: createLSColumns(props.columns),
-  });
+  const defaultHidden = createLSColumns(props.columns);
+  // a tab's list is saved on its first toggle; until then the tab follows its own column defaults
+  const [localStorageCol, setLocalStorageCol] = useLocalStorage<Partial<Record<OsTab, string[]>>>(
+    "osColumnsV2",
+    {},
+  );
 
   const initializeColumns = (columns: OsTableColumn[], hiddenFields: string[] = []) =>
     columns.map((col) => ({
@@ -34,22 +36,25 @@ export const OsMainView: FC<{ columns: OsTableColumn[] }> = (props) => {
     }));
 
   const [osColumns, setOsColumns] = useState(() => ({
-    spas: initializeColumns(props.columns, localStorageCol.spas),
-    waivers: initializeColumns(props.columns, localStorageCol.waivers),
+    spas: initializeColumns(props.columns, localStorageCol.spas ?? defaultHidden),
+    waivers: initializeColumns(props.columns, localStorageCol.waivers ?? defaultHidden),
   }));
 
   const onToggle = (field: string) => {
-    const isBecomingVisible = !localStorageCol[currentTab].includes(field);
+    const isBecomingVisible = !(localStorageCol[currentTab] ?? defaultHidden).includes(field);
     sendGAEvent("dash_column_toggle", {
       column_name: field,
       visible: isBecomingVisible,
     });
-    setLocalStorageCol((prev) => ({
-      ...prev,
-      [currentTab]: prev[currentTab].includes(field)
-        ? prev[currentTab].filter((x) => x !== field)
-        : [...prev[currentTab], field],
-    }));
+    setLocalStorageCol((prev) => {
+      const hidden = prev[currentTab] ?? defaultHidden;
+      return {
+        ...prev,
+        [currentTab]: hidden.includes(field)
+          ? hidden.filter((x) => x !== field)
+          : [...hidden, field],
+      };
+    });
 
     setOsColumns((prev) => ({
       ...prev,
