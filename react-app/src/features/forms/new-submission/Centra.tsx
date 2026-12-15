@@ -34,7 +34,6 @@ import { getFAQLinkForAttachments } from "../faqLinks";
 import {
   CENTRA_FORM_DESCRIPTION,
   CENTRA_FORM_TITLE,
-  CENTRA_ID_EXAMPLE,
   CENTRA_ID_FAQ_PATH,
   CENTRA_ID_FORMAT_HINT,
   CENTRA_SUCCESS_BODY,
@@ -109,7 +108,6 @@ const CentraFields = ({
             </div>
             <FormDescription id="ce-id-formatting-desc">
               <p>{CENTRA_ID_FORMAT_HINT}</p>
-              <p className="text-neutral-500">{CENTRA_ID_EXAMPLE}</p>
             </FormDescription>
             <FormControl>
               <Input
