@@ -21,7 +21,7 @@ export const OsMainView: FC<{ columns: OsTableColumn[] }> = (props) => {
   const osData = useOsData();
   const currentTab = osData.state.tab;
 
-  const [localStorageCol, setLocalStorageCol] = useLocalStorage("osColumns", {
+  const [localStorageCol, setLocalStorageCol] = useLocalStorage("osColumnsV2", {
     spas: createLSColumns(props.columns),
     waivers: createLSColumns(props.columns),
   });

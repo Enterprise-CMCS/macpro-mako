@@ -304,7 +304,7 @@ describe("OsMainView", () => {
         }),
       );
 
-      const storedData = JSON.parse(global.localStorage.getItem("osColumns") || "{}");
+      const storedData = JSON.parse(global.localStorage.getItem("osColumnsV2") || "{}");
       expect(storedData).toEqual({
         spas: ["finalDispositionDate.keyword"],
         waivers: ["finalDispositionDate.keyword"],
@@ -318,7 +318,7 @@ describe("OsMainView", () => {
         waivers: [],
       };
 
-      global.localStorage.setItem("osColumns", JSON.stringify(hiddenColumns));
+      global.localStorage.setItem("osColumnsV2", JSON.stringify(hiddenColumns));
 
       const { user } = setup(
         [...DEFAULT_COLUMNS, HIDDEN_COLUMN],
