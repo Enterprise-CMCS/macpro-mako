@@ -230,6 +230,12 @@ export const useOsAggregate = () => {
             type: "terms",
             size: 1000,
           },
+          {
+            field: "submitterName.keyword",
+            name: "submitterName.keyword",
+            type: "terms",
+            size: 1000,
+          },
         ],
         filters: [
           ...(DEFAULT_FILTERS[state.tab].filters || []),
