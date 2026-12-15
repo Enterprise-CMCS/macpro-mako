@@ -36,7 +36,7 @@ const getColumns = ({ user, isCms }: OneMacUser): OsTableColumn[] => {
     {
       props: { className: "w-[150px]" },
       field: "id.keyword",
-      label: "SPA ID",
+      label: "Package ID",
       locked: true,
       transform: (data) => data.id,
       cell: (data) => <CellDetailsLink record={data} />,
@@ -56,6 +56,7 @@ const getColumns = ({ user, isCms }: OneMacUser): OsTableColumn[] => {
     {
       field: "hardshipKind",
       label: "Request Type",
+      hidden: true,
       transform: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),
       cell: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),
     },

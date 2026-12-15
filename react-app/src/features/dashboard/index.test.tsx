@@ -47,9 +47,7 @@ const verifyColumns = (table, hasActions: boolean, isWaiver: boolean, hitCount: 
     expect(within(table).getByText("Waiver Number", { selector: "th>div" })).toBeInTheDocument();
     expect(within(table).getByText("Action Type", { selector: "th>div" })).toBeInTheDocument();
   } else {
-    columnCount += 1;
-    expect(within(table).getByText("SPA ID", { selector: "th>div" })).toBeInTheDocument();
-    expect(within(table).getByText("Request Type", { selector: "th>div" })).toBeInTheDocument();
+    expect(within(table).getByText("Package ID", { selector: "th>div" })).toBeInTheDocument();
   }
   expect(within(table).getByText("Status", { selector: "th>div" })).toBeInTheDocument();
   expect(within(table).getByText("Initial Submission", { selector: "th>div" })).toBeInTheDocument();
@@ -161,7 +159,7 @@ describe("Dashboard", () => {
 
     it("should display the dashboard correctly", async () => {
       expect(screen.queryByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
-      verifyFiltering(3); // 4 hidden columns by default
+      verifyFiltering(4); // 4 hidden columns by default
       verifyChips([]);
     });
 
@@ -250,7 +248,7 @@ describe("Dashboard", () => {
 
     it("should display the dashboard correctly", async () => {
       expect(screen.queryByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
-      verifyFiltering(3); // 4 hidden columns by default
+      verifyFiltering(4); // 4 hidden columns by default
       verifyChips([]);
 
       expect(screen.queryByRole("link", { name: "New Submission" })).toBeNull();
