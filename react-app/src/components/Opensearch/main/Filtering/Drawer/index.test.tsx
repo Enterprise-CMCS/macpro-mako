@@ -466,5 +466,13 @@ describe("OsFilterDrawer", () => {
         value: "(cleared)",
       });
     });
+
+    it("redacts submitter names", () => {
+      triggerGAEvent("submitterName.keyword", ["Riley Quinn"]);
+      expect(sendGAEvent).toHaveBeenCalledWith("dash_filter_change", {
+        filter_key: "submitterName.keyword",
+        value: "(redacted)",
+      });
+    });
   });
 });

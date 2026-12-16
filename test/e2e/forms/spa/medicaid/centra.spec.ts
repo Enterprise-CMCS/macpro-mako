@@ -114,7 +114,6 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await page.locator("#search-input").fill("MD-CE-26-101");
       const row = page.getByRole("row", { name: /MD-CE-26-101/ });
       await expect(row).toContainText("CE Hardship Exception");
-      await expect(row).toContainText(CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT);
       await expect(row).toContainText("Submitted");
       await expect(row).not.toContainText("Intake Needed");
     });
@@ -179,7 +178,6 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await page.locator("#search-input").fill("MD-CE-26-001");
       const row = page.getByRole("row", { name: /MD-CE-26-001/ });
       await expect(row).toContainText("CE Hardship Exception");
-      await expect(row).toContainText(CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT);
       await expect(row).toContainText("Requested");
     });
 

@@ -106,6 +106,15 @@ export const DATE_LATESTPACKAGEACTIVITY: DrawerFilterableGroup = {
   value: { gte: undefined, lte: undefined },
 };
 
+export const DATE_RAIREQUESTED: DrawerFilterableGroup = {
+  label: "Formal RAI Requested",
+  field: "raiRequestedDate",
+  component: "dateRange",
+  prefix: "must",
+  type: "range",
+  value: { gte: undefined, lte: undefined },
+};
+
 export const DATE_RAIRECEIVED: DrawerFilterableGroup = {
   label: "Formal RAI Response",
   field: "raiReceivedDate",
@@ -118,6 +127,15 @@ export const DATE_RAIRECEIVED: DrawerFilterableGroup = {
 export const SELECT_CPOC: DrawerFilterableGroup = {
   label: "CPOC Name",
   field: "leadAnalystName.keyword",
+  component: "multiSelect",
+  prefix: "must",
+  type: "terms",
+  value: [],
+};
+
+export const SELECT_SUBMITTEDBY: DrawerFilterableGroup = {
+  label: "Submitted By",
+  field: "submitterName.keyword",
   component: "multiSelect",
   prefix: "must",
   type: "terms",

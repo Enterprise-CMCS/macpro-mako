@@ -33,8 +33,10 @@ export const useFilterState = () => {
         [C.DATE_INITIALSUBMISSION.field]: C.DATE_INITIALSUBMISSION,
         [C.DATE_FINALDISPOSITION.field]: C.DATE_FINALDISPOSITION,
         [C.DATE_LATESTPACKAGEACTIVITY.field]: C.DATE_LATESTPACKAGEACTIVITY,
+        [C.DATE_RAIREQUESTED.field]: C.DATE_RAIREQUESTED,
         [C.DATE_RAIRECEIVED.field]: C.DATE_RAIRECEIVED,
         [C.SELECT_CPOC.field]: C.SELECT_CPOC,
+        [C.SELECT_SUBMITTEDBY.field]: C.SELECT_SUBMITTEDBY,
       };
     }
 
@@ -69,7 +71,10 @@ export const triggerGAEvent = (field: opensearch.main.Field, value: opensearch.F
   let eventValue: string;
 
   // Format the `value` parameter based on its data type.
-  if (typeof value === "string") {
+  if (field === C.SELECT_SUBMITTEDBY.field) {
+    // submitter names are personal data and must not reach analytics
+    eventValue = "(redacted)";
+  } else if (typeof value === "string") {
     eventValue = value;
   } else if (Array.isArray(value)) {
     // For a 'terms' filter, join the array. If empty, the filter was cleared.

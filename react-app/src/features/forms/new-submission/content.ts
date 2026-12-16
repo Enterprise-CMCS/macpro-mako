@@ -19,6 +19,4 @@ export const CENTRA_SUCCESS_BODY = "Your submission has been received.";
 
 export const CENTRA_ID_FORMAT_HINT = "Must follow the format SS-CE-YY-###.";
 
-export const CENTRA_ID_EXAMPLE = "Example: MD-CE-26-001";
-
 export const CENTRA_ID_FAQ_PATH = "/faq/centra-id-format";
