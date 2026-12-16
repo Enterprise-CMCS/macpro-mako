@@ -264,6 +264,14 @@ export const getAggregations = (
     };
   }
 
+  if (aggs?.["submitterName.keyword"]) {
+    aggregations["submitterName.keyword"] = {
+      doc_count_error_upper_bound: 0,
+      sum_other_doc_count: 0,
+      buckets: [{ key: "Riley Quinn", doc_count: 3 }],
+    };
+  }
+
   if (aggs?.["actionType.keyword"]) {
     aggregations["actionType.keyword"] = {
       doc_count_error_upper_bound: 0,
