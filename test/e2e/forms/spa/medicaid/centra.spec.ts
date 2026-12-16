@@ -173,14 +173,14 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       await expect(unemploymentRow).not.toContainText("Intake Needed");
     });
 
-    test("shows intake-needed status to a CMS reviewer", async ({ page }) => {
+    test("shows Requested status to a CMS reviewer", async ({ page }) => {
       await useMockUser(page, CMS_REVIEWER_USERNAME);
       await page.goto("/dashboard?tab=spas");
       await page.locator("#search-input").fill("MD-CE-26-001");
       const row = page.getByRole("row", { name: /MD-CE-26-001/ });
       await expect(row).toContainText("CE Hardship Exception");
       await expect(row).toContainText(CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT);
-      await expect(row).toContainText("Submitted - Intake Needed");
+      await expect(row).toContainText("Requested");
     });
 
     test("opens subsequent documents from the dashboard and package details", async ({ page }) => {
@@ -201,8 +201,8 @@ test.describe("CEntra hardship exception", { tag: ["@centra"] }, () => {
       );
 
       await page.goto("/details/CE_HARDSHIP_EXCEPTION/MD-CE-26-001"); // pragma: allowlist secret
-      await expect(page.getByText("CE Hardship Exception", { exact: true })).toBeVisible();
       await expect(page.getByText(CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT)).toBeVisible();
+      await expect(page.getByText("CE Hardship Exception", { exact: true })).toHaveCount(0);
       await expect(page.getByText("Proposed Effective Date", { exact: true })).toHaveCount(0);
       await expect(
         page.getByText(

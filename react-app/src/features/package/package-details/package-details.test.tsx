@@ -325,7 +325,7 @@ describe("package details", () => {
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
   });
 
-  it("shows CEntra authority and request type", async () => {
+  it("shows CEntra request type and hides authority", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 
     await setup({
@@ -338,9 +338,9 @@ describe("package details", () => {
     } as opensearch.main.Document);
 
     expect(screen.getByText("CE Hardship Exception Package Details")).toBeInTheDocument();
-    expect(screen.getByText("CE Hardship Exception")).toBeInTheDocument();
+    expect(screen.queryByText("CE Hardship Exception")).not.toBeInTheDocument();
     expect(screen.getByText("High Unemployment Requests")).toBeInTheDocument();
-    expect(screen.queryByText("Submission Date")).not.toBeInTheDocument();
+    expect(screen.getByText("Submission Date")).toBeInTheDocument();
     expect(screen.queryByText("CE_HARDSHIP_EXCEPTION")).not.toBeInTheDocument();
     expect(screen.queryByText("Formal RAI Response Date")).not.toBeInTheDocument();
     expect(screen.queryByText("Final Disposition Date")).not.toBeInTheDocument();
