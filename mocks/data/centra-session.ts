@@ -202,7 +202,7 @@ const submittedRecord = (
       event: "ce-record-submitted",
       seatoolStatus: SEATOOL_STATUS.SUBMITTED,
       stateStatus: "Submitted",
-      cmsStatus: "Submitted - Intake Needed",
+      cmsStatus: "Requested",
       initialIntakeNeeded: true,
       submitterName,
       submitterEmail,
@@ -439,7 +439,7 @@ export const recordCentraSubmission = (body: CentraSubmitBody): TestItemResult |
         changedDate: iso,
         seatoolStatus: SEATOOL_STATUS.SUBMITTED,
         stateStatus: "Submitted",
-        cmsStatus: "Submitted - Intake Needed",
+        cmsStatus: "Requested",
         attachments: {
           ceTemplate: slot("Short-Term Hardship Request", [...existingTemplate, ...templateFiles]),
           other: slot("Other Supporting Documentation", [...existingOther, ...otherFiles]),

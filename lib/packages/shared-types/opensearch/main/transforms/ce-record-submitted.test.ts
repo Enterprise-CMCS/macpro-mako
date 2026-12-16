@@ -16,7 +16,7 @@ describe("ce-record-submitted main transform", () => {
       origin: "OneMAC",
       seatoolStatus: "Submitted",
       stateStatus: "Submitted",
-      cmsStatus: "Submitted - Intake Needed",
+      cmsStatus: "Requested",
       state: "MD",
       submissionDate: timestampDate.toISOString(),
       changedDate: timestampDate.toISOString(),
