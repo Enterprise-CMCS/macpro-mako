@@ -327,7 +327,7 @@ export const handleMspStatusUpdated = async (context: SmartOnemacEventContext): 
   if (!mapSmartStatus(event.status, event.authority)) {
     await reportSmartValidationFailure(
       context,
-      new Error(`Unsupported SMART status: ${event.status}`),
+      new Error(`Unsupported SMART status for ${event.authority}: ${event.status}`),
     );
     return;
   }
