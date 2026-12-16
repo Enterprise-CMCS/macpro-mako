@@ -337,7 +337,9 @@ describe("package details", () => {
       proposedDate: 1774396800000,
     } as opensearch.main.Document);
 
-    expect(screen.getByText("CE Hardship Exception Package Details")).toBeInTheDocument();
+    expect(
+      screen.getByText("Community Engagement Short-Term Hardship Exception Details"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("CE Hardship Exception")).not.toBeInTheDocument();
     expect(screen.getByText("High Unemployment Requests")).toBeInTheDocument();
     expect(screen.getByText("Submission Date")).toBeInTheDocument();

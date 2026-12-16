@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Authority, CE_HARDSHIP_EXCEPTION_LABEL, opensearch } from "shared-types";
+import { Authority, opensearch } from "shared-types";
 
 import { useGetUser } from "@/api/useGetUser";
 import { DetailsSection, LoadingSpinner } from "@/components";
@@ -47,7 +47,7 @@ export const PackageDetails = ({ submission }: PackageDetailsProps) => {
     }
 
     if (isCeHardshipException(submission.authority)) {
-      return `${CE_HARDSHIP_EXCEPTION_LABEL} Package Details`;
+      return "Community Engagement Short-Term Hardship Exception Details";
     }
 
     switch (submission.authority) {
