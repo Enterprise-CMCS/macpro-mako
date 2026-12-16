@@ -429,7 +429,7 @@ describe("insertOneMacRecordsFromKafkaIntoMako", () => {
           origin: "OneMAC",
           seatoolStatus: SEATOOL_STATUS.SUBMITTED,
           stateStatus: "Submitted",
-          cmsStatus: "Submitted - Intake Needed",
+          cmsStatus: "Requested",
           state: "MD",
         }),
       ]);

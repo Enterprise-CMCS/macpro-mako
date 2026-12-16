@@ -141,6 +141,7 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     {
       label: "Authority",
       value: formatPackageAuthorityLabel(submission.authority),
+      canView: !isCeHardshipException(submission.authority),
     },
     {
       label: "Request Type",
@@ -166,7 +167,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     {
       label: "Subject",
       value: formatMemoText(submission.subject),
-      canView: isCmsUser(user) && submission.actionType !== "Extend",
+      canView:
+        isCmsUser(user) &&
+        submission.actionType !== "Extend" &&
+        !isCeHardshipException(submission.authority),
       className: fullWidthFormattedTextClassName,
     },
     {
@@ -185,7 +189,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
         ) : (
           BLANK_VALUE
         ),
-      canView: submission.actionType !== "Extend" && isStateUser(user) === false,
+      canView:
+        submission.actionType !== "Extend" &&
+        isStateUser(user) === false &&
+        !isCeHardshipException(submission.authority),
     },
     {
       label: "Subtype",
@@ -203,7 +210,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
         ) : (
           BLANK_VALUE
         ),
-      canView: submission.actionType !== "Extend" && isStateUser(user) === false,
+      canView:
+        submission.actionType !== "Extend" &&
+        isStateUser(user) === false &&
+        !isCeHardshipException(submission.authority),
     },
     {
       label: "Approved Initial or Renewal Number",
@@ -212,7 +222,9 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     },
     ...chipSubmissionTypeField,
     {
-      label: "Initial Submission Date",
+      label: isCeHardshipException(submission.authority)
+        ? "Submission Date"
+        : "Initial Submission Date",
       value: submission.submissionDate ? formatDateToET(submission.submissionDate) : BLANK_VALUE,
     },
     {
@@ -264,7 +276,10 @@ export const getDescriptionDetails: GetLabelAndValueFromSubmission = (submission
   {
     label: "Description",
     value: formatMemoText(submission.description),
-    canView: isCmsUser(user) && submission.actionType !== "Extend",
+    canView:
+      isCmsUser(user) &&
+      submission.actionType !== "Extend" &&
+      !isCeHardshipException(submission.authority),
     className: fullWidthFormattedTextClassName,
   },
 ];
@@ -297,7 +312,10 @@ export const getSubmittedByDetails: GetLabelAndValueFromSubmission = (submission
       {
         label: "SRT",
         value: <ReviewTeamList reviewTeam={submission.reviewTeam} />,
-        canView: isCmsUser(user) && submission.actionType !== "Extend",
+        canView:
+          isCmsUser(user) &&
+          submission.actionType !== "Extend" &&
+          !isCeHardshipException(submission.authority),
       },
     ];
   })(),

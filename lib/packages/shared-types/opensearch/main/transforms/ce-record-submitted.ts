@@ -4,7 +4,7 @@ import { events, getStatus, SEATOOL_STATUS } from "../../../index";
 
 export const transform = () => {
   return events["ce-record-submitted"].schema.transform((data) => {
-    const { stateStatus, cmsStatus } = getStatus(SEATOOL_STATUS.SUBMITTED);
+    const { stateStatus } = getStatus(SEATOOL_STATUS.SUBMITTED);
     const timestampDate = new Date(data.timestamp);
     const todayEpoch = seaToolFriendlyTimestamp(timestampDate);
 
@@ -12,7 +12,7 @@ export const transform = () => {
       additionalInformation: data.additionalInformation,
       authority: data.authority,
       changedDate: timestampDate.toISOString(),
-      cmsStatus,
+      cmsStatus: "Requested",
       description: null,
       hardshipKind: data.hardshipKind,
       id: data.id,
