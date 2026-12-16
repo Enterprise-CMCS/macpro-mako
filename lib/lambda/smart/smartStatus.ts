@@ -72,6 +72,7 @@ export const mapSmartStatus = (
     case "Pending - Second Clock":
       return { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: true };
     case "Pending Concurrence":
+      if (authority === "1915(b)") return undefined;
       return { seatoolStatus: SEATOOL_STATUS.PENDING_CONCURRENCE };
     case "Pending Approval":
       return { seatoolStatus: SEATOOL_STATUS.PENDING_APPROVAL };

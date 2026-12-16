@@ -376,6 +376,49 @@ describe("handleMspStatusUpdated", () => {
     );
   });
 
+  describe.each(["1915(b)", "1915(c)"] as const)("%s SMART status updates", (authority) => {
+    const statuses = [
+      ["Intake Needed", "Submitted", "Submitted - Intake Needed"],
+      ["Pending - First Clock", "Under Review", "Pending"],
+      ["Pending RAI", "RAI Issued", "Pending - RAI"],
+      ["Pending - Second Clock", "Under Review", "Pending"],
+      ["Pending Approval", "Under Review", "Pending - Approval"],
+      ["Pending Disapproval", "Under Review", "Pending - Disapproval"],
+      ["Approved", "Approved", "Approved"],
+      ["Disapproved", "Disapproved", "Disapproved"],
+      ["Withdrawn", "Package Withdrawn", "Package Withdrawn"],
+    ];
+    if (authority === "1915(c)") {
+      statuses.push(["Pending Concurrence", "Under Review", "Pending - Concurrence"]);
+    }
+
+    it.each(statuses)("maps %s for State and CMS users", async (status, stateStatus, cmsStatus) => {
+      await handleMspStatusUpdated(createWaiverContext(authority, { status }));
+
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+      expect(updateItemSpy.mock.calls[0][3]).toMatchObject({
+        smartStatus: status,
+        stateStatus,
+        cmsStatus,
+      });
+    });
+  });
+
+  it.each([
+    ["1915(b)", "Pending Concurrence"],
+    ["1915(b)", "Unsubmitted"],
+    ["1915(c)", "Unsubmitted"],
+  ] as const)("rejects %s status %s before writing to OpenSearch", async (authority, status) => {
+    const context = createWaiverContext(authority, { status });
+    await handleMspStatusUpdated(context);
+
+    expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: "VALIDATION", payload: context.event }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(createItemSpy).not.toHaveBeenCalled();
+  });
+
   it.each(["1915(b)", "1915(c)"] as const)(
     "projects %s status and final disposition without rewriting OneMAC history or waiver details",
     async (authority) => {
