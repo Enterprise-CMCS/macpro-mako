@@ -1,5 +1,6 @@
 import { type APIGatewayEvent } from "aws-lambda";
 import { getPackage, isActiveMainNonDraftPackage } from "libs/api/package";
+import { CE_HARDSHIP_EXCEPTION_AUTHORITY, SEATOOL_STATUS } from "shared-types";
 import { events } from "shared-types/events";
 
 import { authorizeCeSubmitter } from "./authorize-ce-submitter";
@@ -19,7 +20,12 @@ export const ceSubsequentDocuments = async (event: APIGatewayEvent) => {
   const user = await authorizeCeSubmitter(event, parsedResult.data.id, parsedResult.data.state);
 
   const existing = await getPackage(parsedResult.data.id);
-  if (!isActiveMainNonDraftPackage(existing)) {
+  // same condition as arUploadSubsequentDocuments; keep the two in step
+  if (
+    !isActiveMainNonDraftPackage(existing) ||
+    existing?._source.authority !== CE_HARDSHIP_EXCEPTION_AUTHORITY ||
+    existing._source.seatoolStatus !== SEATOOL_STATUS.SUBMITTED
+  ) {
     throw "Item Doesn't Exist";
   }
 

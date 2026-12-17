@@ -110,7 +110,11 @@ describe("CEntra submit", () => {
   it("publishes subsequent documents with the stored request type", async () => {
     const getPackage = vi.spyOn(packageApi, "getPackage").mockResolvedValue({
       found: true,
-      _source: { seatoolStatus: SEATOOL_STATUS.SUBMITTED, hardshipKind: "CE_UNEMPLOYMENT" },
+      _source: {
+        authority: "CE_HARDSHIP_EXCEPTION",
+        seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+        hardshipKind: "CE_UNEMPLOYMENT",
+      },
     } as Awaited<ReturnType<typeof packageApi.getPackage>>);
     restorers.push(() => getPackage.mockRestore());
 
@@ -187,6 +191,23 @@ describe("CEntra submit", () => {
     restorers.push(() => getPackage.mockRestore());
 
     const result = await submit(submitEvent(ceRecordBody()));
+
+    expect(result.statusCode).toBe(500);
+    expect(mockedProducer.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects subsequent documents for a package that is not Submitted", async () => {
+    const getPackage = vi.spyOn(packageApi, "getPackage").mockResolvedValue({
+      found: true,
+      _source: {
+        authority: "CE_HARDSHIP_EXCEPTION",
+        seatoolStatus: SEATOOL_STATUS.WITHDRAW_REQUESTED,
+        hardshipKind: "CE_UNEMPLOYMENT",
+      },
+    } as Awaited<ReturnType<typeof packageApi.getPackage>>);
+    restorers.push(() => getPackage.mockRestore());
+
+    const result = await submit(submitEvent(ceSubsequentBody()));
 
     expect(result.statusCode).toBe(500);
     expect(mockedProducer.send).not.toHaveBeenCalled();
