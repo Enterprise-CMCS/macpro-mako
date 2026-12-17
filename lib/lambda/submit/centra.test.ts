@@ -168,8 +168,23 @@ describe("CEntra submit", () => {
   });
 
   it("rejects a duplicate initial id", async () => {
-    const itemExists = vi.spyOn(packageApi, "itemExists").mockResolvedValue(true);
-    restorers.push(() => itemExists.mockRestore());
+    const getPackage = vi.spyOn(packageApi, "getPackage").mockResolvedValue({
+      found: true,
+      _source: { seatoolStatus: SEATOOL_STATUS.SUBMITTED },
+    } as Awaited<ReturnType<typeof packageApi.getPackage>>);
+    restorers.push(() => getPackage.mockRestore());
+
+    const result = await submit(submitEvent(ceRecordBody()));
+
+    expect(result.statusCode).toBe(500);
+    expect(mockedProducer.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects an initial submit when the package lookup fails", async () => {
+    const getPackage = vi
+      .spyOn(packageApi, "getPackage")
+      .mockRejectedValue(new Error("OpenSearch unavailable"));
+    restorers.push(() => getPackage.mockRestore());
 
     const result = await submit(submitEvent(ceRecordBody()));
 
