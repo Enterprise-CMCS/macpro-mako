@@ -145,11 +145,8 @@ export const arUploadSubsequentDocuments: ActionRule = {
       return false;
     }
 
-    if (
-      checker.authorityIs([Authority.CE_HARDSHIP_EXCEPTION]) &&
-      checker.hasStatus(SEATOOL_STATUS.SUBMITTED)
-    ) {
-      return true;
+    if (checker.authorityIs([Authority.CE_HARDSHIP_EXCEPTION])) {
+      return checker.hasStatus(SEATOOL_STATUS.SUBMITTED);
     }
 
     if (checker.needsIntake) {
