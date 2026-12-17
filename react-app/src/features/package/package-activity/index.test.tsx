@@ -44,7 +44,7 @@ describe("Package Activity", () => {
   });
 
   it.each(["Medicaid SPA", "CHIP SPA"])(
-    "shows a SMART %s split event with its creator, timestamp, and reason",
+    "excludes a SMART %s split from Package Activity and counts the inherited submission",
     async (authority) => {
       const splitActivity = [
         {
@@ -62,6 +62,24 @@ describe("Package Activity", () => {
             changeReason: "Testing Split for Allie",
           },
         },
+        {
+          _id: "AL-26-1111-TEST-submission",
+          _source: {
+            id: "AL-26-1111-TEST-submission",
+            packageId: "AL-26-1111-TEST",
+            event: authority === "CHIP SPA" ? "new-chip-submission" : "new-medicaid-submission",
+            timestamp: 1786984032000,
+            submitterName: "State Submitter",
+            attachments: [
+              {
+                title: "Cover Letter",
+                filename: "cover-letter.pdf",
+                bucket: ATTACHMENT_BUCKET_NAME,
+                key: "cover-letter-key",
+              },
+            ],
+          },
+        },
       ] as unknown as opensearch.changelog.ItemResult[];
 
       await renderFormWithPackageSectionAsync(
@@ -70,8 +88,10 @@ describe("Package Activity", () => {
       );
 
       expect(screen.getByText("Package Activity (1)")).toBeInTheDocument();
-      expect(screen.getByText("Split SPA Created By Todd Gooch")).toBeInTheDocument();
-      expect(screen.getByText("Testing Split for Allie")).toBeInTheDocument();
+      expect(screen.getByText("Initial Package Submitted By State Submitter")).toBeInTheDocument();
+      expect(screen.getByText("cover-letter.pdf")).toBeInTheDocument();
+      expect(screen.queryByText(/Split SPA Created/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Testing Split for Allie")).not.toBeInTheDocument();
     },
   );
 
