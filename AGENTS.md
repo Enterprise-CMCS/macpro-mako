@@ -65,7 +65,8 @@ Prefer the root `./run` wrapper for day-to-day tasks. It validates `direnv`, Nod
 ### Testing
 
 - `./run test` — execute Vitest suites; add `--coverage`, `--ui`, or `--storybook` for alternate modes. Use `--run` to disable watch mode. Support file filtering: `./run test --run getReportUrl` or `./run test --run lib/lambda/specific.test.ts` (storybook mode prebuilds the UI and installs Playwright binaries).
-- `AGENT_MODE=mocked ./run e2e [--ui]` — run Playwright E2E specs; the CLI installs browser deps before invoking the proper Bun script.
+- `./run e2e [--ui]` — run the shared Playwright E2E specs against a deployed stage (requires AWS credentials); the CLI installs browser deps before invoking the proper Bun script.
+- `AGENT_MODE=mocked ./run e2e [--ui]` — run the mocked Playwright project (the CEntra spec) against `./run ui --mocked`; no AWS credentials needed.
 - `bun run lint` / `bun run format:check` — enforce ESLint and Prettier; prefer `bun run format:write` when you need to apply fixes.
 
 ### Documentation and support tooling
