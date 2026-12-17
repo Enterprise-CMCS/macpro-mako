@@ -28,7 +28,7 @@ console.log(rootURL);
 export default defineConfig({
   testDir: "./",
   testMatch: "**/*.spec.ts",
-  testIgnore: ["**/*.test.{ts,tsx}", "**/smoke/**/*.spec.ts"],
+  testIgnore: ["**/*.test.{ts,tsx}", "**/smoke/**/*.spec.ts", "**/centra.spec.ts"],
   globalSetup: "./lib/global.setup.ts",
   globalTeardown: "./lib/global.teardown.ts",
   // need to find a reasonable timeout less than 30s
@@ -110,6 +110,7 @@ export default defineConfig({
     {
       name: "mocked",
       testMatch: "**/centra.spec.ts",
+      testIgnore: [],
       use: {
         baseURL: baseURL.local,
       },
