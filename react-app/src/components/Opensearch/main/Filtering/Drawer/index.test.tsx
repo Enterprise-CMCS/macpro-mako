@@ -467,10 +467,16 @@ describe("OsFilterDrawer", () => {
       });
     });
 
-    it("redacts submitter names", () => {
+    it("redacts submitter and CPOC names", () => {
       triggerGAEvent("submitterName.keyword", ["Riley Quinn"]);
       expect(sendGAEvent).toHaveBeenCalledWith("dash_filter_change", {
         filter_key: "submitterName.keyword",
+        value: "(redacted)",
+      });
+
+      triggerGAEvent("leadAnalystName.keyword", ["Riley Quinn"]);
+      expect(sendGAEvent).toHaveBeenCalledWith("dash_filter_change", {
+        filter_key: "leadAnalystName.keyword",
         value: "(redacted)",
       });
     });
