@@ -68,7 +68,7 @@ const CentraFields = ({
             </FormLabel>
             <Select onValueChange={field.onChange} value={field.value || undefined}>
               <FormControl>
-                <SelectTrigger id="ce-request-type" aria-label="Request Type">
+                <SelectTrigger aria-label="Request Type">
                   <SelectValue placeholder="Select a request type" />
                 </SelectTrigger>
               </FormControl>
@@ -106,16 +106,13 @@ const CentraFields = ({
                 What is my Submission ID?
               </Link>
             </div>
-            <FormDescription id="ce-id-formatting-desc">
-              <p>{CENTRA_ID_FORMAT_HINT}</p>
-            </FormDescription>
+            <FormDescription>{CENTRA_ID_FORMAT_HINT}</FormDescription>
             <FormControl>
               <Input
                 id="ce-submission-id"
                 className="max-w-sm"
                 ref={field.ref}
                 value={field.value}
-                aria-describedby="ce-id-formatting-desc"
                 onChange={(event) => {
                   const nextId = event.currentTarget.value.toUpperCase();
                   field.onChange(nextId);
