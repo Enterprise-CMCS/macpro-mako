@@ -49,13 +49,7 @@ const eventToAuthority: Partial<Record<DraftableEvent, string>> = {
   "ce-record-submitted": "CE_HARDSHIP_EXCEPTION",
 };
 
-const knownDraftAuthorities = new Set([
-  "Medicaid SPA",
-  "CHIP SPA",
-  "1915(b)",
-  "1915(c)",
-  "CE_HARDSHIP_EXCEPTION",
-]);
+const knownDraftAuthorities = new Set(["Medicaid SPA", "CHIP SPA", "1915(b)", "1915(c)"]);
 
 const isCeHardshipKind = (value: string): value is CeHardshipKindCode => {
   return (CE_HARDSHIP_KIND_CODES as readonly string[]).includes(value);

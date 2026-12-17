@@ -1059,7 +1059,7 @@ describe("saveDraft handler", () => {
     );
   });
 
-  it("accepts CE_HARDSHIP_EXCEPTION from known draft authorities", async () => {
+  it("rejects CE_HARDSHIP_EXCEPTION as a temporary extension authority", async () => {
     const tempExtensionId = "MD-1198.R06.TE00";
     const event = {
       ...baseEvent,
@@ -1077,16 +1077,12 @@ describe("saveDraft handler", () => {
 
     const res = await handler(event, {} as Context);
 
-    expect(res.statusCode).toBe(200);
-    expect(os.updateData).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        body: expect.objectContaining({
-          doc: expect.objectContaining({
-            authority: "CE_HARDSHIP_EXCEPTION",
-          }),
-        }),
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toEqual(
+      JSON.stringify({
+        message: "Please select a Temporary Extension Type before saving.",
       }),
     );
+    expect(os.updateData).not.toHaveBeenCalled();
   });
 });
