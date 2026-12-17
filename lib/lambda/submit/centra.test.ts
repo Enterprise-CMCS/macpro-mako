@@ -2,7 +2,7 @@ import * as packageApi from "libs/api/package";
 import { getRequestContext, testReviewer } from "mocks";
 import { newMedicaidSubmission } from "mocks/data/submit/base";
 import { mockedProducer } from "mocks/helpers/kafka.utils";
-import { APIGatewayEvent } from "shared-types";
+import { APIGatewayEvent, SEATOOL_STATUS } from "shared-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as userService from "../user-management/userManagementService";
@@ -107,9 +107,12 @@ describe("CEntra submit", () => {
     });
   });
 
-  it("publishes subsequent documents to the migration CDC topic", async () => {
-    const itemExists = vi.spyOn(packageApi, "itemExists").mockResolvedValue(true);
-    restorers.push(() => itemExists.mockRestore());
+  it("publishes subsequent documents with the stored request type", async () => {
+    const getPackage = vi.spyOn(packageApi, "getPackage").mockResolvedValue({
+      found: true,
+      _source: { seatoolStatus: SEATOOL_STATUS.SUBMITTED, hardshipKind: "CE_UNEMPLOYMENT" },
+    } as Awaited<ReturnType<typeof packageApi.getPackage>>);
+    restorers.push(() => getPackage.mockRestore());
 
     const result = await submit(submitEvent(ceSubsequentBody()));
 
@@ -118,7 +121,7 @@ describe("CEntra submit", () => {
     expect(JSON.parse(mockedProducer.send.mock.calls[0][0].messages[0].value)).toMatchObject({
       event: "ce-subsequent-documents",
       operationType: "CE_SUBSEQUENT_DOCUMENTS",
-      hardshipKind: "CE_SADE",
+      hardshipKind: "CE_UNEMPLOYMENT",
       authority: "CE_HARDSHIP_EXCEPTION",
     });
   });
@@ -141,6 +144,16 @@ describe("CEntra submit", () => {
   });
 
   it("rejects a CMS user with no active states", async () => {
+    const result = await submit(submitEvent(ceRecordBody(), testReviewer));
+
+    expect(result.statusCode).toBe(500);
+    expect(mockedProducer.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects a CMS user who still holds an active state", async () => {
+    const states = vi.spyOn(userService, "getActiveStatesForUserByEmail").mockResolvedValue(["MD"]);
+    restorers.push(() => states.mockRestore());
+
     const result = await submit(submitEvent(ceRecordBody(), testReviewer));
 
     expect(result.statusCode).toBe(500);

@@ -1,8 +1,10 @@
 import { APIGatewayEvent } from "aws-lambda";
 import { getAuthDetails, lookupUserAttributes } from "libs/api/auth/user";
+import { isStateRole } from "shared-utils";
 
 import {
   getActiveStatesForUserByEmail,
+  getLatestActiveRoleByEmail,
   getUserByEmail,
 } from "../../user-management/userManagementService";
 
@@ -14,6 +16,12 @@ export async function authorizeCeSubmitter(event: APIGatewayEvent, id: string, s
 
   const authDetails = getAuthDetails(event);
   const userAttributes = await lookupUserAttributes(authDetails.userId, authDetails.poolId);
+
+  const activeRole = await getLatestActiveRoleByEmail(userAttributes.email);
+  if (!activeRole || !isStateRole(activeRole.role)) {
+    throw "Unauthorized";
+  }
+
   const authorizedStates = (await getActiveStatesForUserByEmail(userAttributes.email)).map((code) =>
     code.toUpperCase(),
   );

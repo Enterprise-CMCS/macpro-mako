@@ -1,5 +1,5 @@
 import { type APIGatewayEvent } from "aws-lambda";
-import { itemExists } from "libs/api/package";
+import { getPackage, isActiveMainNonDraftPackage } from "libs/api/package";
 import { events } from "shared-types/events";
 
 import { authorizeCeSubmitter } from "./authorize-ce-submitter";
@@ -18,12 +18,14 @@ export const ceSubsequentDocuments = async (event: APIGatewayEvent) => {
 
   const user = await authorizeCeSubmitter(event, parsedResult.data.id, parsedResult.data.state);
 
-  if ((await itemExists({ id: parsedResult.data.id })) === false) {
+  const existing = await getPackage(parsedResult.data.id);
+  if (!isActiveMainNonDraftPackage(existing)) {
     throw "Item Doesn't Exist";
   }
 
   return events["ce-subsequent-documents"].schema.parse({
     ...parsedResult.data,
+    hardshipKind: existing?._source.hardshipKind,
     submitterName: user.fullName,
     submitterEmail: user.email,
     timestamp: Date.now(),
