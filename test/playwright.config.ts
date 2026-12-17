@@ -30,7 +30,7 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   testIgnore: ["**/*.test.{ts,tsx}", "**/smoke/**/*.spec.ts", "**/centra.spec.ts"],
   globalSetup: "./lib/global.setup.ts",
-  globalTeardown: "./lib/global.teardown.ts",
+  globalTeardown: isMockedAgent ? undefined : "./lib/global.teardown.ts",
   // need to find a reasonable timeout less than 30s
   // timeout: 10_000,
   /* Run tests in files in parallel */
