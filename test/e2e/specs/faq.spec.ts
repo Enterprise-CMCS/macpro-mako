@@ -35,7 +35,7 @@ for (const [role, user] of Object.entries(users)) {
           test("displays system for state submission FAQ", async () => {
             await expect(faqPage.crossWalk).toBeVisible();
             await expect(faqPage.crossWalk).toHaveText(
-              "Which SPA or waiver packages should I submit in OneMAC?",
+              "Which types of submission packages should I submit in OneMAC?",
             );
 
             await expect(faqPage.pdfs.statePlans).not.toBeVisible();
