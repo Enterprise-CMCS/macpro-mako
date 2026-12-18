@@ -79,8 +79,11 @@ export function FilterableDateRange({ value, onChange, className, timeZone = "UT
     };
   };
 
+  // UTC's date turns over during the US evening, so UTC filters keep the browser's date
+  const getToday = () => (timeZone === "UTC" ? new Date() : new TZDate(Date.now(), timeZone));
+
   const setPresetRange = (range: string) => {
-    const today = new Date();
+    const today = getToday();
     let startDate = today;
     if (range === "quarter") {
       startDate = startOfQuarter(today);
@@ -94,7 +97,10 @@ export function FilterableDateRange({ value, onChange, className, timeZone = "UT
   };
 
   // Calendar props
-  const disableDates = [{ after: endOfDay(new Date()) }];
+  const today = getToday();
+  const disableDates = [
+    { after: endOfDay(new Date(today.getFullYear(), today.getMonth(), today.getDate())) },
+  ];
 
   const onSelect = (d: any) => {
     if (!!d?.from && !!d.to) {
