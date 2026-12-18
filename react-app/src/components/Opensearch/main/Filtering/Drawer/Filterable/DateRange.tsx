@@ -1,4 +1,4 @@
-import { UTCDate } from "@date-fns/utc";
+import { TZDate } from "@date-fns/tz";
 import { endOfDay, format, startOfMonth, startOfQuarter, sub } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -11,19 +11,24 @@ type Props = Omit<React.HTMLAttributes<HTMLDivElement>, "onChange" | "value" | "
   value: opensearch.RangeValue;
   onChange: (val: opensearch.RangeValue) => void;
   className?: string;
+  timeZone?: string;
 };
 
 export const DATE_FORMAT = "MM/dd/yyyy";
 export const DATE_DISPLAY_FORMAT = "LLL dd, y";
 
-export function FilterableDateRange({ value, onChange, className }: Props) {
+export function FilterableDateRange({ value, onChange, className, timeZone = "UTC" }: Props) {
   const [open, setOpen] = useState(false);
   const fromValue = useMemo(() => {
-    return value?.gte ? format(new UTCDate(value?.gte), DATE_FORMAT) : "";
-  }, [value.gte]);
+    return value?.gte
+      ? format(new TZDate(new Date(value?.gte).toISOString(), timeZone), DATE_FORMAT)
+      : "";
+  }, [value.gte, timeZone]);
   const toValue = useMemo(() => {
-    return value?.lte ? format(new UTCDate(value?.lte), DATE_FORMAT) : "";
-  }, [value.lte]);
+    return value?.lte
+      ? format(new TZDate(new Date(value?.lte).toISOString(), timeZone), DATE_FORMAT)
+      : "";
+  }, [value.lte, timeZone]);
   const selectedDate = useMemo(() => {
     return {
       from: fromValue !== "" ? new Date(fromValue) : undefined,
@@ -40,25 +45,31 @@ export function FilterableDateRange({ value, onChange, className }: Props) {
     endDate: Date | undefined,
   ): opensearch.RangeValue => {
     const gte = startDate
-      ? new UTCDate(
-          startDate.getFullYear(),
-          startDate.getMonth(),
-          startDate.getDate(),
-          0,
-          0,
-          0,
-          0,
+      ? new Date(
+          new TZDate(
+            startDate.getFullYear(),
+            startDate.getMonth(),
+            startDate.getDate(),
+            0,
+            0,
+            0,
+            0,
+            timeZone,
+          ).getTime(),
         ).toISOString()
       : undefined;
     const lte = endDate
-      ? new UTCDate(
-          endDate.getFullYear(),
-          endDate.getMonth(),
-          endDate.getDate(),
-          23,
-          59,
-          59,
-          999,
+      ? new Date(
+          new TZDate(
+            endDate.getFullYear(),
+            endDate.getMonth(),
+            endDate.getDate(),
+            23,
+            59,
+            59,
+            999,
+            timeZone,
+          ).getTime(),
         ).toISOString()
       : undefined;
 
@@ -68,8 +79,11 @@ export function FilterableDateRange({ value, onChange, className }: Props) {
     };
   };
 
+  // UTC's date turns over during the US evening, so UTC filters keep the browser's date
+  const getToday = () => (timeZone === "UTC" ? new Date() : new TZDate(Date.now(), timeZone));
+
   const setPresetRange = (range: string) => {
-    const today = new Date();
+    const today = getToday();
     let startDate = today;
     if (range === "quarter") {
       startDate = startOfQuarter(today);
@@ -83,7 +97,10 @@ export function FilterableDateRange({ value, onChange, className }: Props) {
   };
 
   // Calendar props
-  const disableDates = [{ after: endOfDay(new Date()) }];
+  const today = getToday();
+  const disableDates = [
+    { after: endOfDay(new Date(today.getFullYear(), today.getMonth(), today.getDate())) },
+  ];
 
   const onSelect = (d: any) => {
     if (!!d?.from && !!d.to) {

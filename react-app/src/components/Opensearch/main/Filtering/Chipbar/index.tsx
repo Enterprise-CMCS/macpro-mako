@@ -1,4 +1,4 @@
-import { UTCDate } from "@date-fns/utc";
+import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { type FC, useCallback, useMemo } from "react";
 import { opensearch } from "shared-types";
@@ -7,6 +7,7 @@ import { checkMultiFilter, Chip, removeDraftStatusFilters, useOsUrl } from "@/co
 import { useLabelMapping } from "@/hooks";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 
+import { DATE_FILTER_TIME_ZONES } from "../Drawer/consts";
 import { useFilterDrawerContext } from "../FilterProvider";
 
 export const DATE_FORMAT = "M/d/yyyy";
@@ -36,8 +37,11 @@ export const ChipDate: FC<RenderProp> = ({ filter, openDrawer, clearFilter }) =>
   const value = filter.value as opensearch.RangeValue;
   if (!value?.gte && !value?.lte) return null;
   const label = filter?.label ? `${filter.label}: ` : "";
-  const gte = format(new UTCDate(value?.gte || value?.lte), DATE_FORMAT);
-  const lte = format(new UTCDate(value?.lte || value?.gte), DATE_FORMAT);
+  const timeZone = DATE_FILTER_TIME_ZONES[filter.field] ?? "UTC";
+  const formatDay = (date: string) =>
+    format(new TZDate(new Date(date).toISOString(), timeZone), DATE_FORMAT);
+  const gte = formatDay(value?.gte || value?.lte);
+  const lte = formatDay(value?.lte || value?.gte);
   const range = `${gte} - ${lte}`;
   return (
     <Chip

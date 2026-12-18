@@ -11,6 +11,7 @@ describe("FilterableDateRange", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
   });
 
   it("should display the placeholder text if there is no value", () => {
@@ -90,6 +91,29 @@ describe("FilterableDateRange", () => {
     expect(onChange).toHaveBeenCalledWith({
       gte: (startOfDay(new UTCDate()) as UTCDate).toISOString(),
       lte: (endOfDay(new UTCDate()) as UTCDate).toISOString(),
+    });
+  });
+
+  it("should show and build the range in the given time zone", async () => {
+    // 9 PM on Dec 17 in Eastern Time, already Dec 18 in the UTC zone the tests run in
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime("2026-12-18T02:00:00.000Z");
+    const user = userEvent.setup();
+    render(
+      <FilterableDateRange
+        timeZone="America/New_York"
+        value={{ gte: "2026-12-11T05:00:00.000Z", lte: "2026-12-18T04:59:59.999Z" }}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByText("Dec 11, 2026 - Dec 17, 2026"));
+    const picker = screen.getAllByRole("grid", { name: "December 2026" })[0];
+    expect(within(picker).getByRole("gridcell", { name: "17" })).toBeEnabled();
+    expect(within(picker).getByRole("gridcell", { name: "18" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    expect(onChange).toHaveBeenCalledWith({
+      gte: "2026-12-17T05:00:00.000Z",
+      lte: "2026-12-18T04:59:59.999Z",
     });
   });
 
