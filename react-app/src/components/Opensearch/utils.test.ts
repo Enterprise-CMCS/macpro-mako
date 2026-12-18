@@ -43,6 +43,26 @@ describe("Opensearch utils tests", () => {
         },
       });
     });
+    it("should rewrite hardshipKind.keyword to hardshipKind in terms filters", () => {
+      const results = filterQueryBuilder([
+        {
+          type: "terms",
+          prefix: "must",
+          field: "hardshipKind.keyword",
+          value: ["CE_UNEMPLOYMENT"],
+        },
+      ]);
+      expect(results).toEqual({
+        query: {
+          bool: {
+            must: [{ terms: { hardshipKind: ["CE_UNEMPLOYMENT"] } }],
+            must_not: [],
+            should: [],
+            filter: [],
+          },
+        },
+      });
+    });
     it("should handle an invalid prefix", () => {
       const result = filterQueryBuilder([
         {
@@ -382,6 +402,10 @@ describe("Opensearch utils tests", () => {
       const result = sortQueryBuilder({ field: "test", order: "desc" });
       expect(result).toEqual({ sort: [{ test: "desc" }] });
     });
+    it("should rewrite hardshipKind.keyword to hardshipKind", () => {
+      const result = sortQueryBuilder({ field: "hardshipKind.keyword", order: "asc" });
+      expect(result).toEqual({ sort: [{ hardshipKind: "asc" }] });
+    });
   });
 
   describe("aggQueryBuilder tests", () => {
@@ -472,6 +496,27 @@ describe("Opensearch utils tests", () => {
               field: "authority.keyword",
               order: { _term: "asc" },
               size: 50,
+            },
+          },
+        },
+      });
+    });
+    it("should rewrite hardshipKind.keyword to hardshipKind in aggregations", () => {
+      const result = aggQueryBuilder([
+        {
+          name: "hardshipKind.keyword",
+          type: "terms",
+          field: "hardshipKind.keyword",
+          size: 10,
+        },
+      ]);
+      expect(result).toEqual({
+        aggs: {
+          hardshipKind: {
+            terms: {
+              field: "hardshipKind",
+              order: { _term: "asc" },
+              size: 10,
             },
           },
         },

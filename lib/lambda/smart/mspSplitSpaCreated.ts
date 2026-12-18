@@ -454,7 +454,7 @@ const persistSplitActivity = async (
     timestamp,
     isAdminChange: true,
     adminChangeType: "split-spa",
-    ...(event.authority === "CHIP SPA" ? { changeType: "Manual Update" } : {}),
+    changeType: "Package Added",
     authority: event.authority,
     operationType: event.operationType,
     changeMade,

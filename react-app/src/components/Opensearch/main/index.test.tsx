@@ -293,9 +293,9 @@ describe("OsMainView", () => {
   });
 
   describe("Local Storage to display Columns", () => {
-    it("should store hidden column in local storage", async () => {
+    it("should store hidden columns for the current tab only, once a column is toggled", async () => {
       const spaHits = getFilteredHits(["CHIP SPA", "Medicaid SPA"]);
-      setup(
+      const { user } = setup(
         [...DEFAULT_COLUMNS, HIDDEN_COLUMN],
         spaHits,
         getDashboardQueryString({
@@ -304,11 +304,29 @@ describe("OsMainView", () => {
         }),
       );
 
-      const storedData = JSON.parse(global.localStorage.getItem("osColumns") || "{}");
-      expect(storedData).toEqual({
-        spas: ["finalDispositionDate.keyword"],
-        waivers: ["finalDispositionDate.keyword"],
+      expect(JSON.parse(global.localStorage.getItem("osColumnsV2") || "{}")).toEqual({});
+
+      await user.click(screen.queryByRole("button", { name: "Columns (1 hidden)" }));
+      await user.click(within(screen.queryByRole("menu")).getByText("Authority"));
+
+      expect(JSON.parse(global.localStorage.getItem("osColumnsV2") || "{}")).toEqual({
+        spas: ["finalDispositionDate.keyword", "authority.keyword"],
       });
+    });
+
+    it("should use the tab's own defaults when only the other tab has a saved list", async () => {
+      global.localStorage.setItem("osColumnsV2", JSON.stringify({ waivers: [] }));
+
+      setup(
+        [...DEFAULT_COLUMNS, HIDDEN_COLUMN],
+        getFilteredHits(["CHIP SPA", "Medicaid SPA"]),
+        getDashboardQueryString({
+          filters: DEFAULT_FILTERS,
+          tab: "spas",
+        }),
+      );
+
+      expect(screen.queryByRole("button", { name: "Columns (1 hidden)" })).toBeInTheDocument();
     });
 
     it("should load hidden columns based on local storage spas", async () => {
@@ -318,7 +336,7 @@ describe("OsMainView", () => {
         waivers: [],
       };
 
-      global.localStorage.setItem("osColumns", JSON.stringify(hiddenColumns));
+      global.localStorage.setItem("osColumnsV2", JSON.stringify(hiddenColumns));
 
       const { user } = setup(
         [...DEFAULT_COLUMNS, HIDDEN_COLUMN],
