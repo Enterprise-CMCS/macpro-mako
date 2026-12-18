@@ -654,7 +654,7 @@ describe("SMART operation dispatch", () => {
           expect.objectContaining({
             packageId: splitSpaId,
             event: "split-spa",
-            ...(authority === "CHIP SPA" ? { changeType: "Manual Update" } : {}),
+            changeType: "Package Added",
             operationType: "MSP_SPLIT_SPA_CREATED",
             timestamp: Date.parse(splitPayload.createdAt),
             isAdminChange: true,

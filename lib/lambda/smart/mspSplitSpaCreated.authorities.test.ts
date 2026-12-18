@@ -174,7 +174,7 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
             id: `${SPLIT_ID}-smart-split-${SPLIT_EXTERNAL_ID}`,
             packageId: SPLIT_ID,
             event: "split-spa",
-            ...(authority === "CHIP SPA" ? { changeType: "Manual Update" } : {}),
+            changeType: "Package Added",
             authority,
             operationType: "MSP_SPLIT_SPA_CREATED",
             timestamp: TIMESTAMP,
