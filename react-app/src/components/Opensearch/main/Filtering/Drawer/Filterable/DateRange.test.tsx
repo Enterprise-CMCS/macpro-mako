@@ -2,6 +2,7 @@ import { UTCDate } from "@date-fns/utc";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { endOfDay, format, startOfDay, startOfMonth, startOfQuarter, sub } from "date-fns";
+import { formatDateToET } from "shared-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DATE_DISPLAY_FORMAT, DATE_FORMAT, FilterableDateRange } from "./DateRange";
@@ -91,6 +92,23 @@ describe("FilterableDateRange", () => {
       gte: (startOfDay(new UTCDate()) as UTCDate).toISOString(),
       lte: (endOfDay(new UTCDate()) as UTCDate).toISOString(),
     });
+  });
+
+  it("should show and build the range in the given time zone", async () => {
+    const user = userEvent.setup();
+    render(
+      <FilterableDateRange
+        timeZone="America/New_York"
+        value={{ gte: "2026-12-11T05:00:00.000Z", lte: "2026-12-18T04:59:59.999Z" }}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByText("Dec 11, 2026 - Dec 17, 2026"));
+    await user.click(screen.getByRole("button", { name: "Today" }));
+    const { gte, lte } = onChange.mock.calls[0][0];
+    const today = format(new Date(), DATE_FORMAT);
+    expect(formatDateToET(gte, "MM/dd/yyyy HH:mm:ss.SSS", false)).toEqual(`${today} 00:00:00.000`);
+    expect(formatDateToET(lte, "MM/dd/yyyy HH:mm:ss.SSS", false)).toEqual(`${today} 23:59:59.999`);
   });
 
   it("should handle clicking the Last 7 days button", async () => {
