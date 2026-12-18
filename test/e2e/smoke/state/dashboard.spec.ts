@@ -55,7 +55,7 @@ test.describe("dashboard smoke test - prod", { tag: ["@smprod"] }, () => {
 
     test("columns button", async ({ page }) => {
       await expect(page.getByRole("button", { name: /Columns/ })).toBeVisible();
-      await expect(page.getByRole("button", { name: /Columns/ })).toHaveText("Columns (3 hidden)");
+      await expect(page.getByRole("button", { name: /Columns/ })).toHaveText("Columns (4 hidden)");
     });
 
     test("filters buttons", async ({ page }) => {
@@ -76,7 +76,7 @@ test.describe("dashboard smoke test - prod", { tag: ["@smprod"] }, () => {
 
           const headerValues = [
             "Actions",
-            "SPA ID",
+            "Package ID",
             "State",
             "Authority",
             "Status",

@@ -31,7 +31,6 @@ type PackageActivityRecord = {
   attachments: Attachments;
   additionalInformation?: string | null;
   detailMessage?: string;
-  isAdminChange?: boolean;
   isSyntheticDraft?: boolean;
 };
 
@@ -368,22 +367,14 @@ const mapChangelogItemToPackageActivity = ({
     submitterName: packageActivity.submitterName,
     timestamp: packageActivity.timestamp,
     attachments: packageActivity.attachments ?? [],
-    additionalInformation:
-      packageActivity.event === "split-spa"
-        ? packageActivity.changeReason
-        : packageActivity.additionalInformation,
-    isAdminChange: packageActivity.isAdminChange,
+    additionalInformation: packageActivity.additionalInformation,
   };
 };
 
 export const PackageActivities = ({ id, changelog, submission }: PackageActivitiesProps) => {
   const packageActivities = useMemo(() => {
     const changelogWithoutAdminChanges = changelog
-      .filter(
-        (item) =>
-          !item._source.isAdminChange ||
-          (item._source.event === "split-spa" && Boolean(item._source.originalSpaId)),
-      )
+      .filter((item) => !item._source.isAdminChange)
       .map(mapChangelogItemToPackageActivity);
 
     if (changelogWithoutAdminChanges.length > 0) {

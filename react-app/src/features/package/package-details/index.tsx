@@ -5,6 +5,7 @@ import { useGetUser } from "@/api/useGetUser";
 import { DetailsSection, LoadingSpinner } from "@/components";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { sendGAEvent } from "@/utils";
+import { isCeHardshipException } from "@/utils/centra";
 import { isChipEligibilityPackage } from "@/utils/chipEligibility";
 
 import {
@@ -43,6 +44,10 @@ export const PackageDetails = ({ submission }: PackageDetailsProps) => {
   const title = useMemo(() => {
     if (isCHIPDetailsEnabled && isChipEligibilityPackage(submission)) {
       return "CHIP Eligibility SPA Package Details";
+    }
+
+    if (isCeHardshipException(submission.authority)) {
+      return "Community Engagement Short-Term Hardship Exception Details";
     }
 
     switch (submission.authority) {
