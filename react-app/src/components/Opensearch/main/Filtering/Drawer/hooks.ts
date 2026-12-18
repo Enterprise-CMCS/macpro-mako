@@ -205,7 +205,12 @@ export const useFilterDrawer = () => {
               label: `${labelMap[BUCK.key] || BUCK.key}`,
               value: BUCK.key,
             }))
-            .sort((a, b) => Intl.Collator("en").compare(a.value, b.value)),
+            // Request Type codes need to be in alphabetical order
+            .sort((a, b) =>
+              KEY === C.CHECK_REQUEST_TYPE.field
+                ? Intl.Collator("en").compare(a.label, b.label)
+                : Intl.Collator("en").compare(a.value, b.value),
+            ),
         };
       },
       {} as Record<opensearch.main.Field, { id: string; label: string; value: string }[]>,
