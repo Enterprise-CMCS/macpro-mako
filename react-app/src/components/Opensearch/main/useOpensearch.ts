@@ -16,7 +16,7 @@ export const DEFAULT_FILTERS: Record<OsTab, Partial<OsUrlState>> = {
       {
         field: "authority.keyword",
         type: "terms",
-        value: ["Medicaid SPA", "CHIP SPA"],
+        value: ["Medicaid SPA", "CHIP SPA", "CE_HARDSHIP_EXCEPTION"],
         prefix: "must",
       },
     ],
@@ -201,6 +201,12 @@ export const useOsAggregate = () => {
             size: 10,
           },
           {
+            field: "hardshipKind",
+            type: "terms",
+            name: "hardshipKind",
+            size: 10,
+          },
+          {
             field: "actionType.keyword",
             type: "terms",
             name: "actionType.keyword",
@@ -221,6 +227,12 @@ export const useOsAggregate = () => {
           {
             field: "leadAnalystName.keyword",
             name: "leadAnalystName.keyword",
+            type: "terms",
+            size: 1000,
+          },
+          {
+            field: "submitterName.keyword",
+            name: "submitterName.keyword",
             type: "terms",
             size: 1000,
           },

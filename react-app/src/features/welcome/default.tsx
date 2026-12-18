@@ -115,6 +115,31 @@ export const Welcome = () => {
             <CardWithTopBorder className="">
               <div className="space-y-8 py-5 pl-6 pr-6 md:pr-20">
                 <article className="space-y-2">
+                  <h3 className="font-bold">
+                    Community Engagement Short-Term Hardship Exception Requests
+                  </h3>
+                  <p>
+                    OneMAC now supports the submission of Community Engagement Short-Term Hardship
+                    Exception Requests. For more information about Community Engagement, visit{" "}
+                    <a
+                      href="https://www.medicaid.gov/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-[#0071bc]"
+                    >
+                      Medicaid.gov
+                    </a>
+                    .
+                  </p>
+                  <Link
+                    to="/faq/centra-id-format"
+                    target={FAQ_TAB}
+                    className="inline-block underline text-[#0071bc]"
+                  >
+                    View Community Engagement FAQs
+                  </Link>
+                </article>
+                <article className="space-y-2">
                   <h3 className="font-bold">Saving Draft Packages</h3>
                   <p>
                     New functionality has been added to OneMAC allowing state users to save a draft

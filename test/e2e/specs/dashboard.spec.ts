@@ -128,7 +128,7 @@ for (const [role, user] of Object.entries(users)) {
         test("columns button", async ({ page }) => {
           await expect(page.getByRole("button", { name: /Columns/ })).toBeVisible();
           await expect(page.getByRole("button", { name: /Columns/ })).toHaveText(
-            "Columns (3 hidden)",
+            "Columns (4 hidden)",
           );
         });
 
@@ -152,7 +152,7 @@ for (const [role, user] of Object.entries(users)) {
 
               if (role === "helpDesk") {
                 headerValues = [
-                  "SPA ID",
+                  "Package ID",
                   "State",
                   "Authority",
                   "Status",
@@ -164,7 +164,7 @@ for (const [role, user] of Object.entries(users)) {
               } else {
                 headerValues = [
                   "Actions",
-                  "SPA ID",
+                  "Package ID",
                   "State",
                   "Authority",
                   "Status",
@@ -193,6 +193,7 @@ for (const [role, user] of Object.entries(users)) {
           test.describe("waivers", () => {
             test.beforeEach(async ({ page }) => {
               await page.getByRole("tab", { name: "Waivers" }).click();
+              await expect(page.getByRole("columnheader", { name: "Waiver Number" })).toBeVisible();
             });
 
             test("column headers", async ({ page }) => {
@@ -203,9 +204,10 @@ for (const [role, user] of Object.entries(users)) {
 
               if (role === "helpDesk") {
                 headerValues = [
-                  "SPA ID",
+                  "Waiver Number",
                   "State",
                   "Authority",
+                  "Action Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",
@@ -215,9 +217,10 @@ for (const [role, user] of Object.entries(users)) {
               } else {
                 headerValues = [
                   "Actions",
-                  "SPA ID",
+                  "Waiver Number",
                   "State",
                   "Authority",
+                  "Action Type",
                   "Status",
                   "Initial Submission",
                   "Latest Package Activity",

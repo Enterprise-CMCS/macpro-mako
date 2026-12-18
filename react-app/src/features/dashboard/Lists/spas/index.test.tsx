@@ -109,47 +109,51 @@ const defaultHits: opensearch.Hits<opensearch.main.Document> = {
 const getExpectedExportData = (useCmsStatus: boolean) => {
   return [
     {
+      "Request Type": BLANK_VALUE,
       ...PENDING_SUBMITTED_ITEM_EXPORT,
       Authority: pendingDoc.authority,
-      "SPA ID": pendingDoc.id,
+      "Package ID": pendingDoc.id,
       Status: useCmsStatus ? pendingDoc.cmsStatus : pendingDoc.stateStatus,
     },
     {
       ...PENDING_RAI_REQUEST_ITEM_EXPORT,
       Authority: raiRequestDoc.authority,
-      "SPA ID": raiRequestDoc.id,
+      "Package ID": raiRequestDoc.id,
       Status: useCmsStatus ? raiRequestDoc.cmsStatus : raiRequestDoc.stateStatus,
     },
     {
       ...PENDING_RAI_RECEIVED_ITEM_EXPORT,
       Authority: raiReceivedDoc.authority,
-      "SPA ID": raiReceivedDoc.id,
+      "Package ID": raiReceivedDoc.id,
       Status: useCmsStatus ? raiReceivedDoc.cmsStatus : raiReceivedDoc.stateStatus,
     },
     {
       ...RAI_WITHDRAW_ENABLED_ITEM_EXPORT,
       Authority: withdrawEnabledDoc.authority,
-      "SPA ID": withdrawEnabledDoc.id,
+      "Package ID": withdrawEnabledDoc.id,
       Status: `${useCmsStatus ? withdrawEnabledDoc.cmsStatus : withdrawEnabledDoc.stateStatus} (Withdraw Formal RAI Response - Enabled)`,
     },
     {
       ...RAI_WITHDRAW_DISABLED_ITEM_EXPORT,
       Authority: withdrawDisabledDoc.authority,
-      "SPA ID": withdrawDisabledDoc.id,
+      "Package ID": withdrawDisabledDoc.id,
       Status: useCmsStatus ? withdrawDisabledDoc.cmsStatus : withdrawDisabledDoc.stateStatus,
     },
     {
       ...APPROVED_ITEM_EXPORT,
       Authority: approvedDoc.authority,
-      "SPA ID": approvedDoc.id,
+      "Package ID": approvedDoc.id,
       Status: useCmsStatus ? approvedDoc.cmsStatus : approvedDoc.stateStatus,
     },
     {
       ...BLANK_ITEM_EXPORT,
-      "SPA ID": blankDoc.id,
+      "Package ID": blankDoc.id,
       Status: useCmsStatus ? blankDoc.cmsStatus : blankDoc.stateStatus,
     },
-  ];
+  ].map((row) => ({
+    "Request Type": BLANK_VALUE,
+    ...row,
+  }));
 };
 
 const verifyColumns = (hasActions: boolean) => {
@@ -158,7 +162,7 @@ const verifyColumns = (hasActions: boolean) => {
   if (hasActions) {
     expect(within(table).getByText("Actions", { selector: "th>div" })).toBeInTheDocument();
   }
-  expect(within(table).getByText("SPA ID", { selector: "th>div" })).toBeInTheDocument();
+  expect(within(table).getByText("Package ID", { selector: "th>div" })).toBeInTheDocument();
   expect(within(table).getByText("State", { selector: "th>div" })).toBeInTheDocument();
   expect(within(table).getByText("Authority", { selector: "th>div" })).toBeInTheDocument();
   expect(within(table).getByText("Status", { selector: "th>div" })).toBeInTheDocument();
@@ -206,7 +210,7 @@ const verifyRow = (
     // Actions
     expect(within(row).getByTestId("available-actions"));
   }
-  expect(cells[cellIndex].textContent).toEqual(doc.id); // SPA ID
+  expect(cells[cellIndex].textContent).toEqual(doc.id); // Package ID
   const expectedDetailsHref =
     doc.seatoolStatus === SEATOOL_STATUS.DRAFT
       ? `/details/${encodeURI(doc.authority)}/${doc.id}?preferDraft=true`
@@ -216,6 +220,8 @@ const verifyRow = (
   expect(cells[cellIndex].textContent).toEqual(doc.state || BLANK_VALUE); // State
   cellIndex++;
   expect(cells[cellIndex].textContent).toEqual(doc.authority || BLANK_VALUE); // Authority
+  cellIndex++;
+  expect(cells[cellIndex].textContent).toEqual(BLANK_VALUE); // Request Type
   cellIndex++;
   expect(cells[cellIndex].textContent).toEqual(status); // Status
   cellIndex++;
@@ -318,7 +324,7 @@ describe("SpasList", () => {
     });
 
     it("should display the dashboard as expected", async () => {
-      verifyFiltering(3); // 4 hidden columns
+      verifyFiltering(4); // 4 hidden columns
       verifyChips([]); // no filters
       verifyColumns(hasActions);
       verifyPagination(hitCount);
@@ -326,13 +332,15 @@ describe("SpasList", () => {
 
     it("should handle showing all of the columns", async () => {
       // show all the hidden columns
-      await user.click(screen.queryByRole("button", { name: "Columns (3 hidden)" }));
+      await user.click(screen.queryByRole("button", { name: "Columns (4 hidden)" }));
       const columns = screen.getByTestId("columns-menu");
+      await user.click(within(columns).getByText("Request Type"));
       await user.click(within(columns).getByText("Final Disposition"));
       await user.click(within(columns).getByText("Formal RAI Requested"));
       await user.click(within(columns).getByText("CPOC Name"));
 
       const table = screen.getByTestId("os-table");
+      expect(within(table).getByText("Request Type", { selector: "th>div" })).toBeInTheDocument();
       expect(
         within(table).getByText("Final Disposition", { selector: "th>div" }),
       ).toBeInTheDocument();
@@ -427,8 +435,9 @@ describe("SpasList", () => {
       const csvSpy = vi.spyOn(exportUtils, "exportCsvRows").mockImplementation(() => {});
 
       if (!screen.queryByText("Final Disposition", { selector: "th>div" })) {
-        await user.click(screen.getByRole("button", { name: "Columns (3 hidden)" }));
+        await user.click(screen.getByRole("button", { name: "Columns (4 hidden)" }));
         const columns = screen.getByTestId("columns-menu");
+        await user.click(within(columns).getByText("Request Type"));
         await user.click(within(columns).getByText("Final Disposition"));
         await user.click(within(columns).getByText("Formal RAI Requested"));
         await user.click(within(columns).getByText("CPOC Name"));
@@ -484,8 +493,9 @@ describe("SpasList", () => {
       false,
     );
 
-    await user.click(screen.queryByRole("button", { name: "Columns (3 hidden)" }));
+    await user.click(screen.queryByRole("button", { name: "Columns (4 hidden)" }));
     const columns = screen.getByTestId("columns-menu");
+    await user.click(within(columns).getByText("Request Type"));
     await user.click(within(columns).getByText("Final Disposition"));
     await user.click(within(columns).getByText("Formal RAI Requested"));
     await user.click(within(columns).getByText("CPOC Name"));
@@ -495,5 +505,59 @@ describe("SpasList", () => {
       status: "Draft",
       makoChangedDate: "01/31/2024",
     });
+  });
+
+  it("shows CEntra authority and request type labels, including draft-only request type", async () => {
+    const submittedDoc = {
+      ...pendingDoc,
+      id: "MD-CE-26-001",
+      authority: "CE_HARDSHIP_EXCEPTION",
+      hardshipKind: "CE_UNEMPLOYMENT",
+    } as opensearch.main.Document;
+    const draftDoc = {
+      ...pendingDoc,
+      id: "MD-CE-26-002",
+      authority: "CE_HARDSHIP_EXCEPTION",
+      hardshipKind: undefined,
+      seatoolStatus: SEATOOL_STATUS.DRAFT,
+      draft: {
+        savedAt: "2026-03-06T00:00:00.000Z",
+        data: { hardshipKind: "CE_NEA" },
+      },
+    } as opensearch.main.Document;
+
+    cleanup();
+    const { user } = await setup(
+      {
+        hits: [
+          { _id: submittedDoc.id, _source: submittedDoc },
+          { _id: draftDoc.id, _source: draftDoc },
+        ],
+        max_score: 2,
+        total: { value: 2, relation: "eq" },
+      } as opensearch.Hits<opensearch.main.Document>,
+      getDashboardQueryString({ tab: "spas" }),
+      TEST_STATE_SUBMITTER_USER,
+      false,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Columns (4 hidden)" }));
+    await user.click(within(screen.getByTestId("columns-menu")).getByText("Request Type"));
+
+    const table = within(screen.getByTestId("os-table"));
+    const submittedRow = table.getByText(submittedDoc.id).closest("tr");
+    const draftRow = table.getByText(draftDoc.id).closest("tr");
+
+    expect(submittedRow).not.toBeNull();
+    expect(draftRow).not.toBeNull();
+    expect(
+      within(submittedRow as HTMLElement).getByText("CE Hardship Exception"),
+    ).toBeInTheDocument();
+    expect(
+      within(submittedRow as HTMLElement).getByText("High Unemployment Requests"),
+    ).toBeInTheDocument();
+    expect(
+      within(draftRow as HTMLElement).getByText("National Emergencies Act Requests"),
+    ).toBeInTheDocument();
   });
 });
