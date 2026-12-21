@@ -16,15 +16,15 @@ The standard Splunk CLI tools (`scloud`, `acs`) are designed for Splunk Cloud Pl
 This tool is packaged as a GitHub Copilot skill:
 
 ```
-.github/skills/splunk/
+.agents/skills/splunk/
 ```
 
 Primary files:
 
 ```
-.github/skills/splunk/scripts/splunk_cli.py     # Core implementation
-.github/skills/splunk/scripts/splunk-cli.sh      # macOS/Linux wrapper
-.github/skills/splunk/scripts/splunk-cli.ps1     # Windows wrapper
+.agents/skills/splunk/scripts/splunk_cli.py     # Core implementation
+.agents/skills/splunk/scripts/splunk-cli.sh      # macOS/Linux wrapper
+.agents/skills/splunk/scripts/splunk-cli.ps1     # Windows wrapper
 ```
 
 ## Manual Loading
@@ -32,7 +32,7 @@ Primary files:
 ### macOS / Linux
 
 ```bash
-source .github/skills/splunk/scripts/splunk-cli.sh
+source .agents/skills/splunk/scripts/splunk-cli.sh
 ```
 
 ### Windows (PowerShell)
@@ -112,12 +112,12 @@ See `references/troubleshooting.md` for common failures and fixes.
 
 | File                                                  | Purpose                      |
 | ----------------------------------------------------- | ---------------------------- |
-| `.github/skills/splunk/SKILL.md`                      | Copilot skill instructions   |
-| `.github/skills/splunk/scripts/README.md`             | Human-readable documentation |
-| `.github/skills/splunk/scripts/splunk_cli.py`         | Core Python CLI              |
-| `.github/skills/splunk/scripts/splunk-cli.sh`         | macOS/Linux wrapper          |
-| `.github/skills/splunk/scripts/splunk-cli.ps1`        | Windows PowerShell wrapper   |
-| `.github/skills/splunk/references/commands.md`        | Command reference            |
-| `.github/skills/splunk/references/examples.md`        | Example searches             |
-| `.github/skills/splunk/references/troubleshooting.md` | Troubleshooting guide        |
-| `.github/skills/splunk/references/source-mapping.md`  | ECS source mappings          |
+| `.agents/skills/splunk/SKILL.md`                      | Copilot skill instructions   |
+| `.agents/skills/splunk/scripts/README.md`             | Human-readable documentation |
+| `.agents/skills/splunk/scripts/splunk_cli.py`         | Core Python CLI              |
+| `.agents/skills/splunk/scripts/splunk-cli.sh`         | macOS/Linux wrapper          |
+| `.agents/skills/splunk/scripts/splunk-cli.ps1`        | Windows PowerShell wrapper   |
+| `.agents/skills/splunk/references/commands.md`        | Command reference            |
+| `.agents/skills/splunk/references/examples.md`        | Example searches             |
+| `.agents/skills/splunk/references/troubleshooting.md` | Troubleshooting guide        |
+| `.agents/skills/splunk/references/source-mapping.md`  | ECS source mappings          |

@@ -9,21 +9,21 @@ Use this skill when the user wants to work with CMS Splunk Cloud.
 
 ## Resources
 
-- Python CLI: `.github/skills/splunk/scripts/splunk_cli.py`
-- Bash wrapper: `.github/skills/splunk/scripts/splunk-cli.sh`
-- PowerShell wrapper: `.github/skills/splunk/scripts/splunk-cli.ps1`
-- Human documentation: `.github/skills/splunk/scripts/README.md`
-- Command reference: `.github/skills/splunk/references/commands.md`
-- Examples: `.github/skills/splunk/references/examples.md`
-- Troubleshooting: `.github/skills/splunk/references/troubleshooting.md`
-- Source mappings: `.github/skills/splunk/references/source-mapping.md`
+- Python CLI: `.agents/skills/splunk/scripts/splunk_cli.py`
+- Bash wrapper: `.agents/skills/splunk/scripts/splunk-cli.sh`
+- PowerShell wrapper: `.agents/skills/splunk/scripts/splunk-cli.ps1`
+- Human documentation: `.agents/skills/splunk/scripts/README.md`
+- Command reference: `.agents/skills/splunk/references/commands.md`
+- Examples: `.agents/skills/splunk/references/examples.md`
+- Troubleshooting: `.agents/skills/splunk/references/troubleshooting.md`
+- Source mappings: `.agents/skills/splunk/references/source-mapping.md`
 
 ## Workflow
 
 1. Source the helper script:
 
    ```bash
-   source .github/skills/splunk/scripts/splunk-cli.sh
+   source .agents/skills/splunk/scripts/splunk-cli.sh
    ```
 
 2. Check whether the user already has a valid session:
