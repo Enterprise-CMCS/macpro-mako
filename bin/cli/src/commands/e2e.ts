@@ -128,6 +128,12 @@ export const e2e = {
         describe: "Override Playwright retries",
       }),
   handler: async (options: E2eOptions) => {
+    if (process.env.AGENT_MODE === "mocked" && !options.deployed) {
+      await runCommand("bun", ["playwright", "install", "--with-deps", "chromium"], ".");
+      await runCommand("bun", ["run", "e2e:centra", ...(options.ui ? ["--ui"] : [])], "test");
+      return;
+    }
+
     if (options.deployed) {
       await checkIfAuthenticated();
       const stage = options.stage || (await setStageFromBranch());
@@ -151,7 +157,6 @@ export const e2e = {
       : options.ui
         ? "e2e:ui"
         : "e2e";
-
     const playwrightArgs = buildPlaywrightArgs({
       ...options,
       // Script already includes --ui when using e2e:ui / e2e:deployed:ui

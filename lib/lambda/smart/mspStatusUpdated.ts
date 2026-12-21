@@ -16,7 +16,8 @@ import {
   resolveSmartPackage,
   smartDate,
 } from "./smartEventHelpers";
-import { CHIP_SMART_STATUS_VALUES, mapSmartStatus } from "./smartStatus";
+import { getSmartPackageDetailSnapshotUpdates } from "./smartPackageDetailSnapshots";
+import { CHIP_SMART_STATUS_VALUES, mapSmartStatus, SMART_STATUS_VALUES } from "./smartStatus";
 import { getSmartTypeUpdates, smartTypeSelectionSchema } from "./smartTypeSelections";
 
 const smartRaiDate = z.union([smartDate, z.literal("-- --")]);
@@ -30,9 +31,8 @@ const smartRaiSchema = z
   })
   .passthrough();
 
-const smartStatusUpdatedSchema = z
+const smartStatusUpdatedBaseSchema = z
   .object({
-    authority: z.enum(["Medicaid SPA", "CHIP SPA"]),
     correlationId: z.string().trim(),
     createdAt: isoDateTime,
     description: z.string().nullish(),
@@ -41,13 +41,23 @@ const smartStatusUpdatedSchema = z
     origin: z.literal("SMART"),
     rai: smartRaiSchema.nullish(),
     spaWaiverId: requiredString,
-    status: z.enum(CHIP_SMART_STATUS_VALUES),
     statusChangedAt: isoDateTime,
     statusDate: calendarDate,
     subject: z.string().nullish(),
     typeSelections: z.array(smartTypeSelectionSchema).nullish(),
   })
   .passthrough();
+
+const smartStatusUpdatedSchema = z.discriminatedUnion("authority", [
+  smartStatusUpdatedBaseSchema.extend({
+    authority: z.literal("Medicaid SPA"),
+    status: z.enum(SMART_STATUS_VALUES),
+  }),
+  smartStatusUpdatedBaseSchema.extend({
+    authority: z.literal("CHIP SPA"),
+    status: z.enum(CHIP_SMART_STATUS_VALUES),
+  }),
+]);
 
 type SmartStatusUpdatedEvent = z.infer<typeof smartStatusUpdatedSchema>;
 
@@ -108,11 +118,14 @@ const buildStatusUpdates = (
   const normalizedStatusDate = normalizeSmartDate(event.statusDate);
   const { cmsStatus, stateStatus } = getStatus(seatoolStatus);
   const raiUpdates = getRaiUpdates(event, seatoolStatus);
-  // CHIP package details are owned by MSP_ADMINISTRATIVE_FIELD_UPDATED. A
-  // status snapshot may repeat those values, but it must not overwrite a
-  // newer package-detail event. Medicaid retains its established behavior.
-  const acceptsPackageDetails = event.authority === "Medicaid SPA";
-  const typeUpdates = acceptsPackageDetails ? getSmartTypeUpdates(event) : undefined;
+  const isMedicaid = event.authority === "Medicaid SPA";
+  const packageDetailUpdates = isMedicaid
+    ? {
+        ...(hasOwn(event, "subject") ? { subject: event.subject ?? null } : {}),
+        ...(hasOwn(event, "description") ? { description: event.description ?? null } : {}),
+        ...getSmartTypeUpdates(event),
+      }
+    : getSmartPackageDetailSnapshotUpdates(event, document);
   const isFinalDisposition = finalDispositionStatuses.includes(seatoolStatus);
 
   return {
@@ -128,20 +141,14 @@ const buildStatusUpdates = (
     secondClock: getSecondClock(document, raiUpdates, statusMapping.secondClock),
     // A SMART status change is not a new OneMAC State action. Preserve CHIP's
     // Latest Package Activity while retaining Medicaid's existing behavior.
-    ...(acceptsPackageDetails
+    ...(isMedicaid
       ? { makoChangedDate: latestIsoDate(document.makoChangedDate, statusChangedAt) }
       : {}),
     changedDate: latestIsoDate(document.changedDate, statusChangedAt),
     operationType: event.operationType,
     ...raiUpdates,
     ...(isFinalDisposition ? { raiWithdrawEnabled: false } : {}),
-    ...(acceptsPackageDetails && hasOwn(event, "subject")
-      ? { subject: event.subject ?? null }
-      : {}),
-    ...(acceptsPackageDetails && hasOwn(event, "description")
-      ? { description: event.description ?? null }
-      : {}),
-    ...(typeUpdates ?? {}),
+    ...packageDetailUpdates,
     ...(!document.spaWaiverId ? { spaWaiverId: event.spaWaiverId } : {}),
     ...(!document.correlationId && event.correlationId
       ? { correlationId: event.correlationId }

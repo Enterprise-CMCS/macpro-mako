@@ -2,10 +2,10 @@
 
 Five trusted journey specs run in two tiers:
 
-| Tier | What it hits | When it runs | Blocks merges? |
-| --- | --- | --- | --- |
-| **Mocked** | Vite on `:5000` + `@msw/playwright` stateful backend | Every push (`.github/workflows/e2e.yml`, 2 shards) | Yes (required check once enabled) |
-| **Deployed** | Stage CloudFront app; only third-party hosts mocked | Post-deploy in `.github/workflows/deploy.yml` | Not yet (run step `continue-on-error: true`) |
+| Tier         | What it hits                                         | When it runs                                       | Blocks merges?                               |
+| ------------ | ---------------------------------------------------- | -------------------------------------------------- | -------------------------------------------- |
+| **Mocked**   | Vite on `:5000` + `@msw/playwright` stateful backend | Every push (`.github/workflows/e2e.yml`, 2 shards) | Yes (required check once enabled)            |
+| **Deployed** | Stage CloudFront app; only third-party hosts mocked  | Post-deploy in `.github/workflows/deploy.yml`      | Not yet (run step `continue-on-error: true`) |
 
 ## Layout
 
@@ -44,6 +44,8 @@ Blocking CI also passes `--test-list-invert quarantine.txt`.
 ```
 
 From `test/` you can also use the package scripts (`bun run e2e`, `bun run e2e:deployed`, `bun run e2e:quarantine`, …).
+
+The previous suite remains available through `bun run e2e:legacy` or `bun run e2e:local` in `test/`. To run the mocked CEntra suite, start `./run ui --mocked`, then run `AGENT_MODE=mocked ./run e2e` in another terminal. These commands use `playwright.legacy.config.ts`; the journey suite uses `playwright.config.ts`.
 
 ## Adding a journey (agent workflow)
 

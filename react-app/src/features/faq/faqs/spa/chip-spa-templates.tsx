@@ -105,7 +105,7 @@ export const CHP_NON_FIN_TEMPLATE: Template[] = [
   },
   {
     title: "CS 22",
-    text: "Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
+    text: "General Eligibility - Retroactive Eligibility for Children, From Conception to End of Pregnancy, and/or Pregnant Women",
     href: "/chp/CS22.pdf",
   },
   {

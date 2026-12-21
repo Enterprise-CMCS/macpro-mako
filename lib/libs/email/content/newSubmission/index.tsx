@@ -6,6 +6,7 @@ import { AuthoritiesWithUserTypesTemplate } from "../../index";
 import {
   AppKCMSEmail,
   AppKStateEmail,
+  CeHardshipStateEmail,
   ChipSpaCMSEmail,
   ChipSpaDetailsCMSEmail,
   ChipSpaDetailsStateEmail,
@@ -142,6 +143,17 @@ export const newSubmission: AuthoritiesWithUserTypesTemplate = {
         to: [`${variables.submitterName} <${variables.submitterEmail}>`],
         subject: `Your 1915(c) ${formatActionTypeWithWaiver(variables.actionType)} ${variables.id} has been submitted to CMS`,
         body: await render(<AppKStateEmail variables={variables} />),
+      };
+    },
+  },
+  [Authority.CE_HARDSHIP_EXCEPTION]: {
+    state: async (
+      variables: Events["CeRecordSubmitted"] & CommonEmailVariables & { emails: EmailAddresses },
+    ) => {
+      return {
+        to: [`${variables.submitterName} <${variables.submitterEmail}>`],
+        subject: `Medicaid Community Engagement Hardship Request ${variables.id} Submitted`,
+        body: await render(<CeHardshipStateEmail variables={variables} />),
       };
     },
   },

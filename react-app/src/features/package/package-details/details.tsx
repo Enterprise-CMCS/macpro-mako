@@ -12,6 +12,12 @@ import {
 import { OneMacUser } from "@/api/useGetUser";
 import { BLANK_VALUE } from "@/consts";
 import { convertStateAbbrToFullName } from "@/utils";
+import {
+  formatHardshipKindLabel,
+  formatPackageAuthorityLabel,
+  isCeHardshipException,
+  readCentraHardshipKind,
+} from "@/utils/centra";
 
 type ReviewTeamListProps = {
   reviewTeam: opensearch.main.Document["reviewTeam"];
@@ -134,7 +140,13 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     },
     {
       label: "Authority",
-      value: submission.authority,
+      value: formatPackageAuthorityLabel(submission.authority),
+      canView: !isCeHardshipException(submission.authority),
+    },
+    {
+      label: "Request Type",
+      value: formatHardshipKindLabel(readCentraHardshipKind(submission)),
+      canView: isCeHardshipException(submission.authority),
     },
     {
       label: "Action Type",
@@ -155,7 +167,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     {
       label: "Subject",
       value: formatMemoText(submission.subject),
-      canView: isCmsUser(user) && submission.actionType !== "Extend",
+      canView:
+        isCmsUser(user) &&
+        submission.actionType !== "Extend" &&
+        !isCeHardshipException(submission.authority),
       className: fullWidthFormattedTextClassName,
     },
     {
@@ -174,7 +189,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
         ) : (
           BLANK_VALUE
         ),
-      canView: submission.actionType !== "Extend" && isStateUser(user) === false,
+      canView:
+        submission.actionType !== "Extend" &&
+        isStateUser(user) === false &&
+        !isCeHardshipException(submission.authority),
     },
     {
       label: "Subtype",
@@ -192,7 +210,10 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
         ) : (
           BLANK_VALUE
         ),
-      canView: submission.actionType !== "Extend" && isStateUser(user) === false,
+      canView:
+        submission.actionType !== "Extend" &&
+        isStateUser(user) === false &&
+        !isCeHardshipException(submission.authority),
     },
     {
       label: "Approved Initial or Renewal Number",
@@ -201,7 +222,9 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     },
     ...chipSubmissionTypeField,
     {
-      label: "Initial Submission Date",
+      label: isCeHardshipException(submission.authority)
+        ? "Submission Date"
+        : "Initial Submission Date",
       value: submission.submissionDate ? formatDateToET(submission.submissionDate) : BLANK_VALUE,
     },
     {
@@ -211,7 +234,8 @@ export const getSubmissionDetails: GetLabelAndValueFromSubmission = (
     {
       label: "Formal RAI Response Date",
       value: submission.raiReceivedDate ? formatDateToET(submission.raiReceivedDate) : BLANK_VALUE,
-      canView: submission.actionType !== "Extend",
+      // CEntra has no RAI workflow; hide the empty field for that authority.
+      canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
     },
   ];
 };
@@ -222,11 +246,18 @@ export const getApprovedAndEffectiveDetails: GetLabelAndValueFromSubmission = (s
     value: submission.finalDispositionDate
       ? formatDateToUTC(submission.finalDispositionDate)
       : BLANK_VALUE,
-    canView: submission.actionType !== "Extend",
+    canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
   },
   {
     label: "Proposed Effective Date",
     value: (() => {
+      if (
+        submission.authority === "CHIP SPA" &&
+        submission.seatoolStatus !== SEATOOL_STATUS.DRAFT &&
+        submission.proposedDate === null
+      ) {
+        return BLANK_VALUE;
+      }
       const proposedDateFromDraftData = submission.draft?.data?.proposedEffectiveDate;
       const draftDateValue =
         typeof proposedDateFromDraftData === "string" ||
@@ -237,14 +268,14 @@ export const getApprovedAndEffectiveDetails: GetLabelAndValueFromSubmission = (s
 
       return effectiveDate ? formatDateToUTC(effectiveDate) : "-- --";
     })(),
-    canView: submission.actionType !== "Extend",
+    canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
   },
   {
     label: "Approved Effective Date",
     value: submission.approvedEffectiveDate
       ? formatDateToUTC(submission.approvedEffectiveDate)
       : BLANK_VALUE,
-    canView: submission.actionType !== "Extend",
+    canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
   },
 ];
 
@@ -252,7 +283,10 @@ export const getDescriptionDetails: GetLabelAndValueFromSubmission = (submission
   {
     label: "Description",
     value: formatMemoText(submission.description),
-    canView: isCmsUser(user) && submission.actionType !== "Extend",
+    canView:
+      isCmsUser(user) &&
+      submission.actionType !== "Extend" &&
+      !isCeHardshipException(submission.authority),
     className: fullWidthFormattedTextClassName,
   },
 ];
@@ -280,12 +314,15 @@ export const getSubmittedByDetails: GetLabelAndValueFromSubmission = (submission
       {
         label: "CPOC",
         value: <p className="text-lg">{submission.leadAnalystName || BLANK_VALUE}</p>,
-        canView: submission.actionType !== "Extend",
+        canView: submission.actionType !== "Extend" && !isCeHardshipException(submission.authority),
       },
       {
         label: "SRT",
         value: <ReviewTeamList reviewTeam={submission.reviewTeam} />,
-        canView: isCmsUser(user) && submission.actionType !== "Extend",
+        canView:
+          isCmsUser(user) &&
+          submission.actionType !== "Extend" &&
+          !isCeHardshipException(submission.authority),
       },
     ];
   })(),

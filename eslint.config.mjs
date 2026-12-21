@@ -76,7 +76,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ["test/**/*.{js,mjs,cjs,ts,tsx}"],
+    files: [
+      "test/e2e/journeys/**/*.{js,mjs,cjs,ts,tsx}",
+      "test/e2e/setup/**/*.{js,mjs,cjs,ts,tsx}",
+      "test/fixtures/test.ts",
+    ],
     plugins: {
       playwright,
     },
