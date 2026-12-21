@@ -20,7 +20,8 @@ import {
   resolveSmartPackage,
   smartDate,
 } from "./smartEventHelpers";
-import { getSmartTypeUpdates, smartTypeSelectionSchema } from "./smartTypeSelections";
+import { getSmartPackageDetailSnapshotUpdates } from "./smartPackageDetailSnapshots";
+import { smartTypeSelectionSchema } from "./smartTypeSelections";
 
 const chipSpaPackageDetailsUpdatedSchema = z
   .object({
@@ -62,9 +63,6 @@ interface PackageDetailsUpdates {
   hasApprovedChanges: boolean;
   updates: Record<string, unknown>;
 }
-
-const hasOwn = (value: object, field: string): boolean =>
-  Object.prototype.hasOwnProperty.call(value, field);
 
 const getCalendarDate = (value: unknown, timeZone: string): string | undefined => {
   const timestamp = getTimestampInMilliseconds(value);
@@ -178,6 +176,7 @@ const buildPackageDetailsUpdates = (
   const administrativeChanges: FieldChange[] = [];
   const updates: Record<string, unknown> = {};
   let hasApprovedChanges = false;
+  const snapshotUpdates = getSmartPackageDetailSnapshotUpdates(event, document);
   const normalizedSubmissionDate = normalizeSmartDate(event.initialSubmissionDate);
   const derivedState = getStateFromPackageId(event.id);
   if (!derivedState) throw new Error("package ID does not start with a known state code");
@@ -197,22 +196,16 @@ const buildPackageDetailsUpdates = (
     hasApprovedChanges = true;
   }
 
-  if (hasOwn(event, "subject") && (document.subject ?? null) !== (event.subject ?? null)) {
-    updates.subject = event.subject ?? null;
-    hasApprovedChanges = true;
-  }
-  if (
-    hasOwn(event, "description") &&
-    (document.description ?? null) !== (event.description ?? null)
-  ) {
-    updates.description = event.description ?? null;
-    hasApprovedChanges = true;
+  for (const field of ["subject", "description"] as const) {
+    if (field in snapshotUpdates && (document[field] ?? null) !== snapshotUpdates[field]) {
+      updates[field] = snapshotUpdates[field];
+      hasApprovedChanges = true;
+    }
   }
 
-  const typeUpdates = getSmartTypeUpdates(event);
-  if (typeUpdates) {
-    const incomingTypes = typeUpdates.types as opensearch.main.Document["types"];
-    const incomingSubTypes = typeUpdates.subTypes as opensearch.main.Document["subTypes"];
+  if ("types" in snapshotUpdates) {
+    const incomingTypes = snapshotUpdates.types as opensearch.main.Document["types"];
+    const incomingSubTypes = snapshotUpdates.subTypes as opensearch.main.Document["subTypes"];
     if (
       !sameStrings(typeNames(document.types), typeNames(incomingTypes)) ||
       !sameStrings(subTypeNames(document.subTypes), subTypeNames(incomingSubTypes))
@@ -223,21 +216,23 @@ const buildPackageDetailsUpdates = (
     }
   }
 
-  // Preserve established MSP behavior: null effective dates are no-ops. A
-  // dedicated clear signal is required before OneMAC removes either date.
-  if (event.approvedEffectiveDate != null) {
-    const approvedEffectiveDate = normalizeSmartDate(event.approvedEffectiveDate);
-    if (!sameDate(document.approvedEffectiveDate, event.approvedEffectiveDate, "UTC")) {
-      updates.approvedEffectiveDate = approvedEffectiveDate;
-      hasApprovedChanges = true;
+  // SMART sends null for cleared CHIP effective dates. Omitted fields retain their value.
+  const effectiveDates = {
+    approvedEffectiveDate: event.approvedEffectiveDate,
+    proposedDate: event.proposedEffectiveDate,
+  };
+  for (const field of ["approvedEffectiveDate", "proposedDate"] as const) {
+    const incomingDate = effectiveDates[field];
+    if (incomingDate === undefined) continue;
+
+    const currentDate = document[field];
+    if (incomingDate === null ? currentDate === null : sameDate(currentDate, incomingDate, "UTC")) {
+      continue;
     }
-  }
-  if (event.proposedEffectiveDate != null) {
-    const proposedDate = normalizeSmartDate(event.proposedEffectiveDate);
-    if (!sameDate(document.proposedDate, event.proposedEffectiveDate, "UTC")) {
-      updates.proposedDate = proposedDate;
-      hasApprovedChanges = true;
-    }
+
+    updates[field] = incomingDate === null ? null : normalizeSmartDate(incomingDate);
+    // Store an explicit clear even for an absent date without advancing package activity.
+    if (incomingDate !== null || currentDate != null) hasApprovedChanges = true;
   }
 
   const currentId = (document.id ?? event.id).toUpperCase();
@@ -253,6 +248,9 @@ const buildPackageDetailsUpdates = (
     hasApprovedChanges,
     updates: {
       ...updates,
+      ...(snapshotUpdates.smartPackageDetailFieldChangedAt
+        ? { smartPackageDetailFieldChangedAt: snapshotUpdates.smartPackageDetailFieldChangedAt }
+        : {}),
       smartPackageDetailsChangedAt: statusChangedAt,
       operationType: event.operationType,
       ...(hasApprovedChanges
@@ -442,7 +440,21 @@ export const handleChipSpaPackageDetailsUpdated = async (
     return;
   }
   const event = parsedEvent.data;
-  const resolution = resolvePackageDetailsPackage(context, event);
+  let resolution = resolvePackageDetailsPackage(context, event);
+  const packageById = context.existence.mainById;
+  // Search may lag behind a status snapshot that just updated these fields.
+  if (
+    resolution &&
+    !(resolution instanceof Error) &&
+    !resolution.partialRenameTarget &&
+    packageById?._source &&
+    packageById._id === resolution.documentId
+  ) {
+    resolution = resolvePackageDetailsPackage(
+      { ...context, existence: { ...context.existence, mainBySpaWaiverId: undefined } },
+      event,
+    );
+  }
   if (resolution instanceof Error) {
     await reportSmartValidationFailure(context, resolution);
     return;
@@ -523,5 +535,16 @@ export const handleChipSpaPackageDetailsUpdated = async (
   }
 
   const { domain, index } = getDomainAndNamespace("main");
-  await os.updateItem(domain, index, resolution.documentId, updates);
+  if (
+    packageById?._id === resolution.documentId &&
+    typeof packageById._seq_no === "number" &&
+    typeof packageById._primary_term === "number"
+  ) {
+    await os.updateItem(domain, index, resolution.documentId, updates, {
+      ifSeqNo: packageById._seq_no,
+      ifPrimaryTerm: packageById._primary_term,
+    });
+  } else {
+    await os.updateItem(domain, index, resolution.documentId, updates);
+  }
 };

@@ -1,3 +1,4 @@
+import { centraContent } from "./centra";
 import { generalContent } from "./general";
 import { spaContent } from "./spa";
 import { waiverContent } from "./waiver";
@@ -27,5 +28,9 @@ export const oneMACFAQContent: FAQContent[] = [
   {
     sectionTitle: "Waivers",
     qanda: waiverContent,
+  },
+  {
+    sectionTitle: "Community Engagement Short-Term Hardship Exception Requests",
+    qanda: centraContent,
   },
 ];

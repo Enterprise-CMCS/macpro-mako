@@ -200,6 +200,28 @@ describe("package details", () => {
     );
   });
 
+  it("shows SMART CHIP Subject, Type, and Subtype to CMS reviewers", async () => {
+    setMockUsername(TEST_REVIEWER_USERNAME);
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      authority: "CHIP SPA",
+      actionType: undefined,
+      subject: "SMART CHIP subject",
+      types: [{ SPA_TYPE_ID: 123, SPA_TYPE_NAME: "CHIP Eligibility" }],
+      subTypes: [{ TYPE_ID: 456, TYPE_NAME: "MAGI" }],
+    });
+
+    for (const [label, value] of [
+      ["Subject", "SMART CHIP subject"],
+      ["Type", "CHIP Eligibility"],
+      ["Subtype", "MAGI"],
+    ]) {
+      const field = screen.getByText(label).closest("dl");
+      expect(field).not.toBeNull();
+      expect(within(field!).getByText(value)).toBeInTheDocument();
+    }
+  });
+
   it("shows Proposed Effective Date from draft data for draft packages", async () => {
     setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
 
@@ -223,6 +245,26 @@ describe("package details", () => {
     expect(screen.getByText("Proposed Effective Date")).toBeInTheDocument();
     expect(screen.getByText("March 25, 2026")).toBeInTheDocument();
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
+  });
+
+  it("displays cleared CHIP effective dates even when the record has old draft data", async () => {
+    setMockUsername(TEST_REVIEWER_USERNAME);
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      authority: "CHIP SPA",
+      seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+      proposedDate: null,
+      approvedEffectiveDate: null,
+      draft: {
+        data: { proposedEffectiveDate: 1774396800000 },
+      },
+    } as unknown as opensearch.main.Document);
+
+    for (const label of ["Proposed Effective Date", "Approved Effective Date"]) {
+      const field = screen.getByText(label).closest("dl");
+      expect(field).not.toBeNull();
+      expect(within(field!).getByText("-- --")).toBeInTheDocument();
+    }
   });
 
   it("shows Amendment Title from saved draft data for App K draft packages", async () => {
@@ -301,5 +343,56 @@ describe("package details", () => {
     expect(proposedEffectiveDateField).not.toBeNull();
     expect(within(proposedEffectiveDateField!).getByText("-- --")).toBeInTheDocument();
     expect(screen.queryByText("Pending")).not.toBeInTheDocument();
+  });
+
+  it("shows CEntra request type and hides authority", async () => {
+    setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
+
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      id: "MD-CE-26-001",
+      authority: "CE_HARDSHIP_EXCEPTION",
+      actionType: undefined,
+      hardshipKind: "CE_UNEMPLOYMENT",
+      proposedDate: 1774396800000,
+    } as opensearch.main.Document);
+
+    expect(
+      screen.getByText("Community Engagement Short-Term Hardship Exception Details"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("CE Hardship Exception")).not.toBeInTheDocument();
+    expect(screen.getByText("High Unemployment Requests")).toBeInTheDocument();
+    expect(screen.getByText("Submission Date")).toBeInTheDocument();
+    expect(screen.queryByText("CE_HARDSHIP_EXCEPTION")).not.toBeInTheDocument();
+    expect(screen.queryByText("Formal RAI Response Date")).not.toBeInTheDocument();
+    expect(screen.queryByText("Final Disposition Date")).not.toBeInTheDocument();
+    expect(screen.queryByText("Approved Effective Date")).not.toBeInTheDocument();
+    expect(screen.queryByText("CPOC")).not.toBeInTheDocument();
+  });
+
+  it("shows CEntra draft request type from saved draft data", async () => {
+    setMockUsername(TEST_STATE_SUBMITTER_USERNAME);
+
+    await setup({
+      ...TEST_1915B_ITEM._source,
+      id: "MD-CE-26-002",
+      authority: "CE_HARDSHIP_EXCEPTION",
+      actionType: undefined,
+      seatoolStatus: SEATOOL_STATUS.DRAFT,
+      stateStatus: "Draft",
+      cmsStatus: "Draft",
+      hardshipKind: undefined,
+      proposedDate: undefined,
+      draft: {
+        savedAt: "2026-03-06T00:00:00.000Z",
+        createdByName: "Original Draft Creator",
+        data: {
+          hardshipKind: "CE_SADE",
+        },
+      },
+    } as unknown as opensearch.main.Document);
+
+    expect(screen.getByText("Stafford Act Disaster and Emergency Requests")).toBeInTheDocument();
+    expect(screen.getByText("Created By")).toBeInTheDocument();
   });
 });

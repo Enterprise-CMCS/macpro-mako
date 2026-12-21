@@ -725,6 +725,11 @@ export function compareSeatoolToOneMac(
 
   for (const seatoolRow of seatoolRows) {
     const lookupId = toLookupId(seatoolRow.id);
+    if (lookupId.endsWith("-CL")) {
+      skippedRows += 1;
+      continue;
+    }
+
     const oneMacRecord = oneMacRecordsById.get(lookupId);
     if (!oneMacRecord) {
       missingOneMacCount += 1;

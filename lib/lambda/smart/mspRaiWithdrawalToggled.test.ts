@@ -15,7 +15,7 @@ const RAI_ID = "a0qcp000005GbK5AAK";
 const TOGGLE_DATE = "2026-08-17T16:11:46.000Z";
 const TOGGLE_TIMESTAMP = Date.parse(TOGGLE_DATE);
 
-const event = Object.freeze({
+const baseEvent = Object.freeze({
   spaWaiverId: EXTERNAL_ID,
   id: PACKAGE_ID,
   correlationId: "",
@@ -48,8 +48,12 @@ const packageDocument = {
   deleted: false,
 } as opensearch.main.Document;
 
-const packageById = (
-  overrides: Partial<opensearch.main.Document> = {},
+interface PackageOverrides extends Omit<Partial<opensearch.main.Document>, "raiReceivedDate"> {
+  raiReceivedDate?: string | null;
+}
+
+const basePackageById = (
+  overrides: PackageOverrides = {},
 ): Awaited<ReturnType<typeof os.getItem>> =>
   ({
     found: true,
@@ -58,30 +62,14 @@ const packageById = (
   }) as Awaited<ReturnType<typeof os.getItem>>;
 
 const emptySearch = { hits: { hits: [] } };
-const packageSearch = (
-  overrides: Partial<opensearch.main.Document> = {},
+const basePackageSearch = (
+  overrides: PackageOverrides = {},
 ): Awaited<ReturnType<typeof os.search>> =>
   ({
     hits: {
       hits: [{ _id: PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
     },
   }) as Awaited<ReturnType<typeof os.search>>;
-
-const createContext = (
-  overrides: Partial<SmartOnemacEventContext> = {},
-): SmartOnemacEventContext => ({
-  event,
-  existence: {
-    mainById: packageById(),
-    mainBySpaWaiverId: packageSearch(),
-    changelogById: emptySearch,
-  },
-  topicPartition: TOPIC_PARTITION,
-  kafkaKey: PACKAGE_ID,
-  kafkaOffset: 42,
-  kafkaTimestamp: TOGGLE_TIMESTAMP,
-  ...overrides,
-});
 
 const updateItemSpy = vi.spyOn(os, "updateItem");
 const createItemSpy = vi.spyOn(os, "createItem");
@@ -91,7 +79,27 @@ const publishSmartIngestErrorSpy = vi
   .spyOn(publishSmartIngestErrorModule, "publishSmartIngestError")
   .mockResolvedValue(undefined);
 
-describe("handleMspRaiWithdrawalToggled", () => {
+const testToggleAuthority = (authority: "Medicaid SPA" | "CHIP SPA") => {
+  const event = { ...baseEvent, authority };
+  const packageById = (overrides: PackageOverrides = {}) =>
+    basePackageById({ authority, ...overrides });
+  const packageSearch = (overrides: PackageOverrides = {}) =>
+    basePackageSearch({ authority, ...overrides });
+  const createContext = (
+    overrides: Partial<SmartOnemacEventContext> = {},
+  ): SmartOnemacEventContext => ({
+    event,
+    existence: {
+      mainById: packageById(),
+      mainBySpaWaiverId: packageSearch(),
+      changelogById: emptySearch,
+    },
+    topicPartition: TOPIC_PARTITION,
+    kafkaKey: PACKAGE_ID,
+    kafkaOffset: 42,
+    kafkaTimestamp: TOGGLE_TIMESTAMP,
+    ...overrides,
+  });
   const originalEnvironment = { ...process.env };
 
   beforeEach(() => {
@@ -128,6 +136,12 @@ describe("handleMspRaiWithdrawalToggled", () => {
     expect(mainUpdates).not.toHaveProperty("cmsStatus");
     expect(mainUpdates).not.toHaveProperty("stateStatus");
     expect(mainUpdates).not.toHaveProperty("operationType");
+    expect(mainUpdates).not.toHaveProperty("authority");
+    expect(mainUpdates).not.toHaveProperty("submissionDate");
+    expect(mainUpdates).not.toHaveProperty("raiReceivedDate");
+    expect(mainUpdates).not.toHaveProperty("raiWithdrawnDate");
+    expect(mainUpdates).not.toHaveProperty("secondClock");
+    expect(mainUpdates).not.toHaveProperty("locked");
     expect(createItemSpy).not.toHaveBeenCalled();
     expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
@@ -235,6 +249,94 @@ describe("handleMspRaiWithdrawalToggled", () => {
     expect(bulkUpdateDataSpy.mock.calls[0][2][0].id).toBe(bulkUpdateDataSpy.mock.calls[1][2][0].id);
   });
 
+  it("does not reapply an enable replay after OneMAC has reset withdrawal", async () => {
+    const reset = {
+      raiWithdrawEnabled: false,
+      raiId: RAI_ID,
+      raiWithdrawnToggleDate: TOGGLE_DATE,
+      makoChangedDate: "2026-08-18T17:00:00.000Z",
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(reset),
+          mainBySpaWaiverId: packageSearch(reset),
+          changelogById: {
+            hits: {
+              hits: [
+                {
+                  _id: `${PACKAGE_ID}-original-toggle`,
+                  _source: {
+                    event: "toggle-withdraw-rai",
+                    timestamp: TOGGLE_TIMESTAMP,
+                    raiId: RAI_ID,
+                    raiWithdrawEnabled: true,
+                  },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each(["respond-to-rai", "withdraw-rai"])(
+    "repairs a partial toggle write after a later OneMAC %s reset",
+    async (stateAction) => {
+      const reset = {
+        raiWithdrawEnabled: false,
+        raiId: RAI_ID,
+        raiWithdrawnToggleDate: TOGGLE_DATE,
+      };
+      await handleMspRaiWithdrawalToggled(
+        createContext({
+          existence: {
+            mainById: packageById(reset),
+            mainBySpaWaiverId: packageSearch(reset),
+            changelogById: {
+              hits: {
+                hits: [
+                  {
+                    _id: `${PACKAGE_ID}-state-action`,
+                    _source: { event: stateAction, timestamp: TOGGLE_TIMESTAMP + 1 },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("repairs a missing admin entry without reapplying an already persisted toggle", async () => {
+    const stored = {
+      raiWithdrawEnabled: true,
+      raiId: RAI_ID,
+      raiWithdrawnToggleDate: TOGGLE_DATE,
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(stored),
+          mainBySpaWaiverId: packageSearch(stored),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
   it("records stale activity without regressing the latest package toggle", async () => {
     const newerDate = "2026-08-18T16:11:46.000Z";
 
@@ -258,6 +360,254 @@ describe("handleMspRaiWithdrawalToggled", () => {
 
     expect(updateItemSpy).not.toHaveBeenCalled();
     expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each(["respond-to-rai", "withdraw-rai"])(
+    "does not apply a first-delivered enable from before a newer OneMAC %s",
+    async (stateAction) => {
+      const previousToggleDate = new Date(TOGGLE_TIMESTAMP - 3600000).toISOString();
+      const actionTimestamp = TOGGLE_TIMESTAMP + 3600000;
+      const reset: PackageOverrides = {
+        raiWithdrawEnabled: false,
+        raiId: RAI_ID,
+        raiWithdrawnToggleDate: previousToggleDate,
+        raiReceivedDate:
+          stateAction === "respond-to-rai" ? new Date(actionTimestamp).toISOString() : null,
+      };
+      await handleMspRaiWithdrawalToggled(
+        createContext({
+          existence: {
+            mainById: packageById(reset),
+            mainBySpaWaiverId: packageSearch(reset),
+            changelogById: {
+              hits: {
+                hits: [
+                  {
+                    _id: "old-toggle",
+                    _source: {
+                      event: "toggle-withdraw-rai",
+                      timestamp: Date.parse(previousToggleDate),
+                      raiId: RAI_ID,
+                      raiWithdrawEnabled: true,
+                    },
+                  },
+                  {
+                    _id: "newer-state-action",
+                    _source: { event: stateAction, timestamp: actionTimestamp },
+                  },
+                ],
+              },
+            },
+          },
+        }),
+      );
+
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+      expect(bulkUpdateDataSpy.mock.calls[0][2][0]).toMatchObject({
+        timestamp: TOGGLE_TIMESTAMP,
+        raiWithdrawEnabled: true,
+        isAdminChange: true,
+      });
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["raiReceivedDate", "raiWithdrawnDate"] as const)(
+    "uses the current %s timestamp when the response history is unavailable",
+    async (field) => {
+      const newer: PackageOverrides = {
+        raiReceivedDate: null,
+        raiWithdrawnDate: null,
+        raiWithdrawnToggleDate: undefined,
+        [field]: new Date(TOGGLE_TIMESTAMP + 3600000).toISOString(),
+      };
+      await handleMspRaiWithdrawalToggled(
+        createContext({
+          existence: {
+            mainById: packageById(newer),
+            mainBySpaWaiverId: packageSearch(newer),
+            changelogById: emptySearch,
+          },
+        }),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not infer event ordering from a date-only response value", async () => {
+    const state: PackageOverrides = { raiReceivedDate: "2026-08-18" };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "test-main",
+      PACKAGE_ID,
+      expect.objectContaining({ raiWithdrawEnabled: true }),
+    );
+  });
+
+  it("uses the current withdrawal request when its activity has not reached search", async () => {
+    const withdrawn: PackageOverrides = {
+      seatoolStatus: SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED,
+      locked: true,
+      raiReceivedDate: null,
+      raiWithdrawnDate: null,
+      makoChangedDate: new Date(TOGGLE_TIMESTAMP + 3600000).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(withdrawn),
+          mainBySpaWaiverId: packageSearch(withdrawn),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("accepts a same-second enable when SMART's timestamp has no subsecond precision", async () => {
+    const state: PackageOverrides = {
+      raiReceivedDate: new Date(TOGGLE_TIMESTAMP + 500).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      "test-main",
+      PACKAGE_ID,
+      expect.objectContaining({ raiWithdrawEnabled: true }),
+    );
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("orders an enable with a precise timestamp against a newer same-second response", async () => {
+    const preciseEvent = {
+      ...event,
+      raiWithdrawnToggleDate: new Date(TOGGLE_TIMESTAMP + 100).toISOString(),
+    };
+    const state: PackageOverrides = {
+      raiReceivedDate: new Date(TOGGLE_TIMESTAMP + 200).toISOString(),
+    };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        event: preciseEvent,
+        existence: {
+          mainById: packageById(state),
+          mainBySpaWaiverId: packageSearch(state),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("uses the current GET state when the external-ID search is stale", async () => {
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById({
+            raiWithdrawEnabled: false,
+            raiId: RAI_ID,
+            raiWithdrawnToggleDate: "2026-08-19T16:11:46.000Z",
+          }),
+          mainBySpaWaiverId: packageSearch(),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).toHaveBeenCalledOnce();
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not toggle a package deleted since its external-ID search snapshot", async () => {
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById({ deleted: true }),
+          mainBySpaWaiverId: packageSearch(),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: "VALIDATION" }),
+    );
+  });
+
+  it("uses optimistic concurrency for a versioned package GET", async () => {
+    const versioned = { ...packageById()!, _seq_no: 12, _primary_term: 2 };
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: versioned,
+          mainBySpaWaiverId: packageSearch(),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy).toHaveBeenCalledWith(
+      "https://search.example.test",
+      "test-main",
+      PACKAGE_ID,
+      expect.objectContaining({ raiWithdrawEnabled: true }),
+      { ifSeqNo: 12, ifPrimaryTerm: 2 },
+    );
+  });
+
+  it("preserves a later package activity timestamp when consuming an older toggle", async () => {
+    const activityDate = "2026-08-19T16:11:46.000Z";
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        existence: {
+          mainById: packageById({ makoChangedDate: activityDate }),
+          mainBySpaWaiverId: packageSearch({ makoChangedDate: activityDate }),
+          changelogById: emptySearch,
+        },
+      }),
+    );
+    expect(updateItemSpy.mock.calls[0][3]).toMatchObject({
+      raiWithdrawEnabled: true,
+      makoChangedDate: activityDate,
+    });
+  });
+
+  it("rejects an authority mismatch without changing the package", async () => {
+    const oppositeAuthority = authority === "CHIP SPA" ? "Medicaid SPA" : "CHIP SPA";
+    await handleMspRaiWithdrawalToggled(
+      createContext({
+        event: { ...event, authority: oppositeAuthority },
+      }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: "VALIDATION" }),
+    );
   });
 
   it("does not regress a newer toggle from the existing OneMAC changelog", async () => {
@@ -547,4 +897,9 @@ describe("handleMspRaiWithdrawalToggled", () => {
     expect(updateItemSpy).toHaveBeenCalledOnce();
     expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
-});
+};
+
+describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
+  "handleMspRaiWithdrawalToggled for %s",
+  testToggleAuthority,
+);
