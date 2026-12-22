@@ -6,7 +6,11 @@ import { formatDateToET, formatDateToUTC } from "shared-utils";
 import { OneMacUser } from "@/api";
 import { OsMainView, OsTableColumn } from "@/components";
 import { BLANK_VALUE } from "@/consts";
-import { removeUnderscoresAndCapitalize } from "@/utils";
+import {
+  formatHardshipKindLabel,
+  formatSpaGridAuthority,
+  readCentraHardshipKind,
+} from "@/utils/centra";
 
 import { CellDetailsLink, renderCellActions, renderCellDate } from "../renderCells";
 
@@ -32,7 +36,7 @@ const getColumns = ({ user, isCms }: OneMacUser): OsTableColumn[] => {
     {
       props: { className: "w-[150px]" },
       field: "id.keyword",
-      label: "SPA ID",
+      label: "Package ID",
       locked: true,
       transform: (data) => data.id,
       cell: (data) => <CellDetailsLink record={data} />,
@@ -46,9 +50,15 @@ const getColumns = ({ user, isCms }: OneMacUser): OsTableColumn[] => {
     {
       field: "authority.keyword",
       label: "Authority",
-      transform: (data) => data.authority ?? BLANK_VALUE,
-      cell: (data) =>
-        data?.authority ? removeUnderscoresAndCapitalize(data.authority) : BLANK_VALUE,
+      transform: (data) => formatSpaGridAuthority(data.authority),
+      cell: (data) => formatSpaGridAuthority(data.authority),
+    },
+    {
+      field: "hardshipKind",
+      label: "Request Type",
+      hidden: true,
+      transform: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),
+      cell: (data) => formatHardshipKindLabel(readCentraHardshipKind(data)),
     },
     {
       field: isCms ? "cmsStatus.keyword" : "stateStatus.keyword",

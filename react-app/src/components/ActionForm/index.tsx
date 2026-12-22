@@ -411,6 +411,7 @@ export const ActionForm = <Schema extends SchemaWithEnforcableProps>({
   }, [draftPackageIdForWarning, navigateAwayFromDraft]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (draftConflictRevalidationTimeoutRef.current) {
@@ -974,6 +975,9 @@ export const ActionForm = <Schema extends SchemaWithEnforcableProps>({
         throw Error(`${error?.message || error}`);
       }
 
+      // New-submission routes (e.g. CEntra) have no :authority/:id route params.
+      const resolvedId =
+        id ?? (typeof formData.id === "string" && formData.id.trim() ? formData.id : undefined);
       const formOrigins = getFormOrigin({ authority, id });
 
       banner({
@@ -983,15 +987,18 @@ export const ActionForm = <Schema extends SchemaWithEnforcableProps>({
 
       const timeOnPageSec = (Date.now() - startTimePage) / 1000;
 
-      sendGAEvent("submission_submit_click", { package_type: formData.event, package_id: id });
+      sendGAEvent("submission_submit_click", {
+        package_type: formData.event,
+        package_id: resolvedId,
+      });
       sendGAEvent("submit_page_exit", {
         submission_type: formData.event,
         time_on_page_sec: timeOnPageSec,
       });
       if (formData.event == "upload-subsequent-documents") {
-        sendGAEvent("upload-subsequent-documents", { package_id: id });
+        sendGAEvent("upload-subsequent-documents", { package_id: resolvedId });
       } else if (formData.event == "withdraw-package") {
-        sendGAEvent("withdraw-package", { package_id: id });
+        sendGAEvent("withdraw-package", { package_id: resolvedId });
       }
 
       if (isDraftMode) {

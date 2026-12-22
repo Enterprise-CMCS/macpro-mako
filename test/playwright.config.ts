@@ -9,7 +9,10 @@ import { baseURL } from "./lib/baseURLs";
 const ENV = process.env.PW_ENV || "local";
 const stage = process.env.STAGE_NAME || "main";
 const project = process.env.PROJECT;
-const deploymentOutput = await getDeploymentOutput(stage, project);
+const isMockedAgent = process.env.AGENT_MODE === "mocked" || process.env.PW_ENV === "mocked";
+const deploymentOutput = isMockedAgent
+  ? { applicationEndpointUrl: baseURL.local }
+  : await getDeploymentOutput(stage, project);
 
 let rootURL;
 
@@ -25,9 +28,9 @@ console.log(rootURL);
 export default defineConfig({
   testDir: "./",
   testMatch: "**/*.spec.ts",
-  testIgnore: ["**/*.test.{ts,tsx}", "**/smoke/**/*.spec.ts"],
+  testIgnore: ["**/*.test.{ts,tsx}", "**/smoke/**/*.spec.ts", "**/centra.spec.ts"],
   globalSetup: "./lib/global.setup.ts",
-  globalTeardown: "./lib/global.teardown.ts",
+  globalTeardown: isMockedAgent ? undefined : "./lib/global.teardown.ts",
   // need to find a reasonable timeout less than 30s
   // timeout: 10_000,
   /* Run tests in files in parallel */
@@ -100,9 +103,17 @@ export default defineConfig({
       name: "local",
       use: {
         baseURL: baseURL.local,
-        storageState: "./playwright/.auth/state-user.json",
+        ...(isMockedAgent ? {} : { storageState: "./playwright/.auth/state-user.json" }),
       },
-      dependencies: ["local-setup"],
+      dependencies: isMockedAgent ? [] : ["local-setup"],
+    },
+    {
+      name: "mocked",
+      testMatch: "**/centra.spec.ts",
+      testIgnore: [],
+      use: {
+        baseURL: baseURL.local,
+      },
     },
     {
       name: "ci",

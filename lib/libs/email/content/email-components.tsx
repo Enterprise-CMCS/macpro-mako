@@ -98,9 +98,13 @@ const EmailNav = ({ appEndpointUrl }: { appEndpointUrl: string }) => (
 const LoginInstructions = ({
   appEndpointURL,
   useThisLink,
+  onSpaTab,
+  omitEua,
 }: {
   appEndpointURL: string;
   useThisLink?: boolean;
+  onSpaTab?: boolean;
+  omitEua?: boolean;
 }) => (
   <ul style={{ marginLeft: "-20px" }}>
     <li>
@@ -111,14 +115,12 @@ const LoginInstructions = ({
     </li>
     <li>
       <Text style={styles.text.description}>
-        If you are not already logged in, please click the "Login" link at the top of the page and
-        log in using your Enterprise User Administration (EUA) credentials.
+        {`If you are not already logged in, please click the "Login" link at the top of the page and log in using your ${omitEua ? "" : "Enterprise User Administration (EUA) "}credentials.`}
       </Text>
     </li>
     <li>
       <Text style={styles.text.description}>
-        After you have logged in, you will be taken to the OneMAC application. The submission will
-        be listed on the dashboard page, and you can view its details by clicking on its ID number.
+        {`After you have logged in, you will be taken to the OneMAC application. The submission will be listed on the dashboard page${onSpaTab ? " on the SPA tab" : ""}, and you can view its details by clicking on its ID number.`}
       </Text>
     </li>
   </ul>

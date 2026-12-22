@@ -150,11 +150,11 @@ describe("Admin Features test", () => {
   });
 
   it.each([
-    { authority: "CHIP SPA", changeType: "Manual Update", label: "Manual Update" },
-    { authority: "Medicaid SPA", changeType: undefined, label: "Package Added" },
+    { authority: "CHIP SPA", changeType: "Manual Update" },
+    { authority: "Medicaid SPA", changeType: undefined },
   ])(
-    "renders a SMART $authority split as $label with its reason and timestamp",
-    ({ authority, changeType, label }) => {
+    "renders an existing SMART $authority split as Package Added with its reason and timestamp",
+    ({ authority, changeType }) => {
       const changeMade = "OH-26-1123-A was manually added to OneMAC.";
       const changeReason =
         "This package was added to OneMAC from SMART. Package was split from SPA OH-26-1123 by Example CMS User. Reason: Separate the eligibility provisions";
@@ -181,7 +181,7 @@ describe("Admin Features test", () => {
 
       expect(
         screen.getByRole("button", {
-          name: new RegExp(`${label}\\s*-\\s*Mon, Nov 23 2026, 01:00:00 PM EST`),
+          name: /Package Added\s*-\s*Mon, Nov 23 2026, 01:00:00 PM EST/,
         }),
       ).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 2, name: "Change Made" })).toBeInTheDocument();
