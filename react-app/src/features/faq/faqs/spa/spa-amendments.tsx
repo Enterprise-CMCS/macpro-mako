@@ -1,14 +1,4 @@
-import { CE_HARDSHIP_EXCEPTION_LABEL, CE_HARDSHIP_KIND_LABELS } from "shared-types";
-
 const faqLinks = [
-  {
-    text: "What format is used to enter a Community Engagement Short-Term Hardship Exception ID?",
-    href: "#centra-id-format",
-  },
-  {
-    text: "What are the attachments for a Community Engagement Short-Term Hardship Exception?",
-    href: "#centra-attachments",
-  },
   {
     text: "Where can I download Medicaid Alternative Benefit Plan (ABP) SPA templates?",
     href: "#abp-spa-templates",
@@ -54,12 +44,6 @@ export const SpaAmendments = () => (
     <p>
       Pending SPAs submitted in MMDL before July 28, 2025 including those on RAI (request for
       additional information) status, will continue to be processed through MMDL.
-    </p>
-    <p>
-      Community Engagement Short-Term Hardship Exception requests are submitted in OneMAC from the
-      Medicaid SPA submission flow. Choose {CE_HARDSHIP_KIND_LABELS.CE_SADE},{" "}
-      {CE_HARDSHIP_KIND_LABELS.CE_UNEMPLOYMENT}, or {CE_HARDSHIP_KIND_LABELS.CE_NEA}. Submitted
-      requests appear on the SPAs dashboard as {CE_HARDSHIP_EXCEPTION_LABEL}.
     </p>
     <p>
       Templates and implementation guides for OneMAC SPAs can be downloaded from the respective FAQ:
