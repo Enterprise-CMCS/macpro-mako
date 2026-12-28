@@ -124,6 +124,15 @@ export const DATE_RAIRECEIVED: DrawerFilterableGroup = {
   value: { gte: undefined, lte: undefined },
 };
 
+// A date filter cuts days on the calendar its column shows
+export const DATE_FILTER_TIME_ZONES: Partial<Record<opensearch.main.Field, string>> = {
+  submissionDate: "America/New_York",
+  makoChangedDate: "America/New_York",
+  raiReceivedDate: "America/New_York",
+  finalDispositionDate: "UTC",
+  raiRequestedDate: "UTC",
+};
+
 export const SELECT_CPOC: DrawerFilterableGroup = {
   label: "CPOC Name",
   field: "leadAnalystName.keyword",
