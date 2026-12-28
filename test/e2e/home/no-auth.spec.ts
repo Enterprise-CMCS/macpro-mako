@@ -102,7 +102,7 @@ test.describe("home page - no auth", { tag: ["@home", "@e2e", "@smoke"] }, () =>
 
         await expect(homePage.stateUsersSection.submissionTypes.amendment).toBeVisible();
         await expect(homePage.stateUsersSection.submissionTypes.amendment).toHaveText(
-          "Amendments to your Medicaid and CHIP State Plans (not submitted through MACPro, MMDL or WMS).",
+          "Amendments to your Medicaid and CHIP State Plans (not submitted through MACPro).",
         );
 
         await expect(homePage.stateUsersSection.submissionTypes.responses).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("home page - no auth", { tag: ["@home", "@e2e", "@smoke"] }, () =>
         );
         await expect(homePage.cmsUsersSection.submissionTypes.amendments).toBeVisible();
         await expect(homePage.cmsUsersSection.submissionTypes.amendments).toHaveText(
-          "Amendments to your Medicaid and CHIP State Plans.",
+          "Amendments to Medicaid and CHIP State Plans.",
         );
         await expect(homePage.cmsUsersSection.submissionTypes.responses).toBeVisible();
         await expect(homePage.cmsUsersSection.submissionTypes.responses).toHaveText(
