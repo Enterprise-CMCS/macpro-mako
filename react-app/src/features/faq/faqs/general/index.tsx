@@ -9,7 +9,7 @@ import { OneMacRoles } from "./onemac-roles";
 export const generalContent = [
   {
     anchorText: "crosswalk-system",
-    question: "Which SPA or waiver packages should I submit in OneMAC?",
+    question: "Which types of submission packages should I submit in OneMAC?",
     answerJSX: <CrosswalkSystem />,
   },
   {
