@@ -4,7 +4,6 @@ import { itemExists } from "@/api";
 import { isAuthorizedState } from "@/utils";
 
 import {
-  applyCeFormRefinement,
   ceFormAttachmentsSchema,
   DUPLICATE_SUBMISSION_ID_MESSAGE,
   UNAUTHORIZED_STATE_MESSAGE,
@@ -27,6 +26,4 @@ export const formSchema = recordBase
     }),
     attachments: ceFormAttachmentsSchema,
   })
-  .superRefine((value, ctx) => {
-    applyCeFormRefinement(value, ctx, refineCeSubmission);
-  });
+  .superRefine(refineCeSubmission);
