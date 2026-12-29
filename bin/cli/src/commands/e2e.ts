@@ -15,9 +15,15 @@ export const e2e = {
       defaultDescription: "false",
     }),
   handler: async ({ ui }: { ui: boolean }) => {
-    await checkIfAuthenticated();
+    const mocked = process.env.AGENT_MODE === "mocked";
+    if (!mocked) await checkIfAuthenticated();
     console.log(ui);
     await runCommand("bun", ["playwright", "install", "--with-deps", "chromium"], ".");
+
+    if (mocked) {
+      await runCommand("bun", ["run", "e2e:centra", ...(ui ? ["--ui"] : [])], "test");
+      return;
+    }
 
     // await runCommand("bun", [ui ? "e2e:ui" : "e2e", "--", "--", "--grep", "@CI"], ".");
 

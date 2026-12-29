@@ -13,6 +13,7 @@ import {
   SheetTrigger,
 } from "@/components";
 
+import * as C from "./consts";
 import * as F from "./Filterable";
 import { useFilterDrawer } from "./hooks";
 
@@ -64,7 +65,7 @@ export const OsFilterDrawer = () => {
                   <F.FilterableSelect
                     value={filterDrawerHook.filters[filter.field]?.value as string[]}
                     onChange={filterDrawerHook.onFilterChange(filter.field)}
-                    options={filterDrawerHook.aggs?.[filter.field]}
+                    options={filterDrawerHook.aggs?.[filter.field] ?? []}
                     ariaLabel={filter.label}
                   />
                 )}
@@ -73,7 +74,7 @@ export const OsFilterDrawer = () => {
                     label={filter.label}
                     value={filterDrawerHook.filters[filter.field]?.value as string[]}
                     onChange={filterDrawerHook.onFilterChange(filter.field)}
-                    options={filterDrawerHook.aggs?.[filter.field]}
+                    options={filterDrawerHook.aggs?.[filter.field] ?? []}
                     legend={filter.label}
                   />
                 )}
@@ -81,6 +82,7 @@ export const OsFilterDrawer = () => {
                   <F.FilterableDateRange
                     value={filterDrawerHook.filters[filter.field]?.value as opensearch.RangeValue}
                     onChange={filterDrawerHook.onFilterChange(filter.field)}
+                    timeZone={C.DATE_FILTER_TIME_ZONES[filter.field]}
                   />
                 )}
                 {filter.component === "boolean" && (

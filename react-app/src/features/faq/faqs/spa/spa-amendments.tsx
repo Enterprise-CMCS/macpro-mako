@@ -1,3 +1,30 @@
+const faqLinks = [
+  {
+    text: "Where can I download Medicaid Alternative Benefit Plan (ABP) SPA templates?",
+    href: "#abp-spa-templates",
+  },
+  {
+    text: "Where can I download Medicaid Alternative Benefit Plan (ABP) SPA implementation guides?",
+    href: "#abp-implementation-guides-spa",
+  },
+  {
+    text: "Where can I download Medicaid Premiums and Cost Sharing SPA templates?",
+    href: "#mpc-spa-templates",
+  },
+  {
+    text: "Where can I download Medicaid Premiums and Cost Sharing SPA implementation guides?",
+    href: "#mpc-spa-implementation-guides",
+  },
+  {
+    text: "Where can I download CHIP eligibility SPA templates?",
+    href: "#chip-spa-templates",
+  },
+  {
+    text: "Where can I download CHIP eligibility SPA implementation guides?",
+    href: "#chip-spa-implementation-guides",
+  },
+];
+
 export const SpaAmendments = () => (
   <div className="w-full space-y-2">
     <p>
@@ -22,32 +49,7 @@ export const SpaAmendments = () => (
       Templates and implementation guides for OneMAC SPAs can be downloaded from the respective FAQ:
     </p>
     <ul className="ml-8 list-disc space-y-2 text-primary" role="list">
-      {[
-        {
-          text: "Where can I download Medicaid Alternative Benefit Plan (ABP) SPA templates?",
-          href: "#abp-spa-templates",
-        },
-        {
-          text: "Where can I download Medicaid Alternative Benefit Plan (ABP) SPA implementation guides?",
-          href: "#abp-implementation-guides-spa",
-        },
-        {
-          text: "Where can I download Medicaid Premiums and Cost Sharing SPA templates?",
-          href: "#mpc-spa-templates",
-        },
-        {
-          text: "Where can I download Medicaid Premiums and Cost Sharing SPA implementation guides?",
-          href: "#mpc-spa-implementation-guides",
-        },
-        {
-          text: "Where can I download CHIP eligibility SPA templates?",
-          href: "#chip-spa-templates",
-        },
-        {
-          text: "Where can I download CHIP eligibility SPA implementation guides?",
-          href: "#chip-spa-implementation-guides",
-        },
-      ].map(({ href, text }) => (
+      {faqLinks.map(({ href, text }) => (
         <li key={href}>
           <a
             href={href}
@@ -58,7 +60,7 @@ export const SpaAmendments = () => (
                 targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
 
                 const buttonElement = targetElement.querySelector("button");
-                if (buttonElement.dataset.state === "closed") {
+                if (buttonElement?.dataset.state === "closed") {
                   buttonElement.click();
                 }
               }
