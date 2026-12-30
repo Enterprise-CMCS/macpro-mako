@@ -126,10 +126,6 @@ const getWaiverRaiUpdates = (
   if (!requestedAt) return {};
 
   const previousRequest = getTimestampInMilliseconds(document.raiRequestedDate);
-  if (seatoolStatus !== SEATOOL_STATUS.PENDING_RAI) {
-    return previousRequest === undefined ? { raiRequestedDate: requestedAt } : {};
-  }
-
   const requestedDay = formatDateToET(requestedAt, "yyyy-MM-dd", false);
   const previousDay =
     previousRequest === undefined
@@ -153,9 +149,22 @@ const getWaiverRaiUpdates = (
   const issuedRaiId = matchingRaiIds.size === 1 ? [...matchingRaiIds][0] : undefined;
   const previousRaiId =
     document.smartIssuedRai?.requestedDay === previousDay ? document.smartIssuedRai?.id : undefined;
+  const smartIssuedRai = issuedRaiId ? { id: issuedRaiId, requestedDay } : null;
+  if (seatoolStatus !== SEATOOL_STATUS.PENDING_RAI) {
+    // The State may have responded before the Pending RAI event arrived.
+    // A later status can still bring the request metadata up to date.
+    const requestAdvanced =
+      previousRequest === undefined || Date.parse(requestedAt) > previousRequest;
+    return {
+      ...(requestAdvanced ? { raiRequestedDate: requestedAt } : {}),
+      ...(requestedDay !== previousDay || (!previousRaiId && smartIssuedRai)
+        ? { smartIssuedRai }
+        : {}),
+    };
+  }
+
   const isNewRai =
     issuedRaiId && previousRaiId ? issuedRaiId !== previousRaiId : requestedDay !== previousDay;
-  const smartIssuedRai = issuedRaiId ? { id: issuedRaiId, requestedDay } : null;
   const lastResponse = getTimestampInMilliseconds(document.raiReceivedDate);
   const isUnlinkedOlderRequest =
     previousDay === undefined &&
@@ -428,7 +437,16 @@ export const handleMspStatusUpdated = async (context: SmartOnemacEventContext): 
     isWaiverStatusUpdate(event) &&
     preservesWaiverStateAction(resolution.document, updates, incomingTimestamp)
   ) {
-    if (Object.keys(identityBackfill).length > 0) await updatePackage(identityBackfill);
+    // Keep a missing ID for the recorded cycle. A blocked new RAI would clear
+    // the response date, so its ID must wait until that cycle can be applied.
+    const canBackfillRai =
+      !resolution.document.smartIssuedRai &&
+      updates.smartIssuedRai &&
+      updates.raiReceivedDate !== null;
+    const backfill = canBackfillRai
+      ? { ...identityBackfill, smartIssuedRai: updates.smartIssuedRai }
+      : identityBackfill;
+    if (Object.keys(backfill).length > 0) await updatePackage(backfill);
     return;
   }
 

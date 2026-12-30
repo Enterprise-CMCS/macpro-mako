@@ -181,7 +181,25 @@ export async function createItem(
 
 export interface BulkUpdateOptions {
   throwOnBulkError?: boolean;
+  preserveSmartAssignments?: boolean;
 }
+
+const smartAssignmentFields = [
+  "leadAnalystName",
+  "leadAnalystEmail",
+  "leadAnalystOfficerId",
+  "reviewTeam",
+];
+
+// Check assignment ownership at write time, including after a roster clear.
+const mergeSeaToolRecord = `
+  boolean smartOwnsAssignments = ctx._source.smartAssignmentChangedAt != null;
+  for (def field : params.record.entrySet()) {
+    if (!smartOwnsAssignments || !params.assignmentFields.contains(field.getKey())) {
+      ctx._source[field.getKey()] = field.getValue();
+    }
+  }
+`;
 
 export const assertBulkUpdateSucceeded = (
   result: { errors?: boolean },
@@ -209,6 +227,18 @@ export async function bulkUpdateData(
   for (const doc of arrayOfDocuments) {
     if (doc.adminChangeType === "delete") {
       body.push({ delete: { _index: index, _id: doc.id } });
+    } else if (options.preserveSmartAssignments) {
+      body.push(
+        { update: { _index: index, _id: doc.id, retry_on_conflict: 3 } },
+        {
+          script: {
+            lang: "painless",
+            source: mergeSeaToolRecord,
+            params: { record: doc, assignmentFields: smartAssignmentFields },
+          },
+          upsert: doc,
+        },
+      );
     } else {
       body.push({ update: { _index: index, _id: doc.id } }, { doc: doc, doc_as_upsert: true });
     }

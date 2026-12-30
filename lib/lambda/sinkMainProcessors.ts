@@ -746,7 +746,9 @@ export const insertNewSeatoolRecordsFromKafkaIntoMako = async (
     }
   }
 
-  await bulkUpdateDataWrapper(seatoolRecordsForMako, "main");
+  await bulkUpdateDataWrapper(seatoolRecordsForMako, "main", {
+    preserveSmartAssignments: true,
+  });
 };
 /**
  * Syncs date updates in SEATOOL records with Mako, offloading processing from `insertNewSeatoolRecordsFromKafkaIntoMako`
