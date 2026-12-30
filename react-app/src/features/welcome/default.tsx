@@ -254,7 +254,7 @@ export const Welcome = () => {
                   <li>
                     <p>
                       Amendments to your Medicaid and CHIP State Plans (not submitted through
-                      MACPro, MMDL or WMS).
+                      MACPro).
                     </p>
                   </li>
                   <li>
@@ -284,6 +284,9 @@ export const Welcome = () => {
                       waivers.
                     </p>
                   </li>
+                  <li>
+                    <p>Community Engagement Short-Term Hardship Exception Requests</p>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -312,7 +315,7 @@ export const Welcome = () => {
                 <h3 className="font-bold text-xl mb-4">Submission Types include:</h3>
                 <ul className="flex flex-col gap-4">
                   <li>
-                    <p>Amendments to your Medicaid and CHIP State Plans.</p>
+                    <p>Amendments to Medicaid and CHIP State Plans.</p>
                   </li>
                   <li>
                     <p>
@@ -337,6 +340,9 @@ export const Welcome = () => {
                       State requests for Temporary Extensions for section 1915(b) and 1915(c)
                       waivers.
                     </p>
+                  </li>
+                  <li>
+                    <p>Community Engagement Short-Term Hardship Exception Requests</p>
                   </li>
                 </ul>
               </div>

@@ -15,8 +15,7 @@ export const pageText = {
 
     subType: {
       header: "Submission Types include:",
-      amendment:
-        "Amendments to your Medicaid and CHIP State Plans (not submitted through MACPro, MMDL or WMS).",
+      amendment: "Amendments to your Medicaid and CHIP State Plans (not submitted through MACPro).",
       responses:
         "Official state responses to formal requests for additional information (RAIs) for SPAs (not submitted through MACPro).",
       waiver: "Section 1915(b) waiver submissions (those not submitted through WMS).",
@@ -42,7 +41,7 @@ export const pageText = {
     },
     subType: {
       header: "Submission Types include:",
-      amendments: "Amendments to your Medicaid and CHIP State Plans.",
+      amendments: "Amendments to Medicaid and CHIP State Plans.",
       responses:
         "Official state responses to formal requests for additional information (RAIs) for SPAs.",
       waiver: "Section 1915(b) waiver submissions.",
