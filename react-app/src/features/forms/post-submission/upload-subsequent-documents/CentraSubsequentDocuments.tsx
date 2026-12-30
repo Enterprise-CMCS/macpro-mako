@@ -14,6 +14,7 @@ import {
   AttachmentFileFormatInstructions,
 } from "@/components/ActionForm/actionForm.components";
 import { formSchemas } from "@/formSchemas";
+import { CE_ATTACHMENT_REQUIRED_MESSAGE } from "@/formSchemas/ce-attachments";
 import { formatHardshipKindLabel } from "@/utils";
 
 import { getFAQLinkForAttachments } from "../../faqLinks";
@@ -99,6 +100,7 @@ export const CentraSubsequentDocuments = ({
       attachments={{
         title: "Subsequent Documents",
         requiredIndicatorForTitle: true,
+        requiredMessage: CE_ATTACHMENT_REQUIRED_MESSAGE,
         instructions: [
           <AttachmentFAQInstructions
             key="centra-subsequent-faq"

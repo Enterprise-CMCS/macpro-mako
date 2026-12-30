@@ -29,6 +29,7 @@ import {
 import { AttachmentFileFormatInstructions } from "@/components/ActionForm/actionForm.components";
 import { FAQ_TAB } from "@/consts";
 import { formSchemas } from "@/formSchemas";
+import { CE_ATTACHMENT_REQUIRED_MESSAGE } from "@/formSchemas/ce-attachments";
 
 import { getFAQLinkForAttachments } from "../faqLinks";
 import {
@@ -151,6 +152,7 @@ export const CentraForm = () => (
     attachments={{
       title: "Attachments",
       requiredIndicatorForTitle: true,
+      requiredMessage: CE_ATTACHMENT_REQUIRED_MESSAGE,
       instructions: [
         <p data-testid="attachments-instructions" key="centra-attachment-instructions">
           Maximum file size of 80 MB per attachment.{" "}

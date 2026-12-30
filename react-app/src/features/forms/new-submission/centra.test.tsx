@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { CE_HARDSHIP_KIND_LABELS, CE_PACKAGE_ID_FORMAT_MESSAGE } from "shared-types";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 
+import * as components from "@/components";
 import { formSchemas } from "@/formSchemas";
+import { CE_ATTACHMENT_REQUIRED_MESSAGE } from "@/formSchemas/ce-attachments";
 import { renderFormWithPackageSectionAsync } from "@/utils/test-helpers";
 import { mockApiRefinements, skipCleanup } from "@/utils/test-helpers/skipCleanup";
 import { uploadFiles } from "@/utils/test-helpers/uploadFiles";
@@ -88,5 +90,34 @@ describe("Centra form", () => {
     await waitFor(() => expect(screen.getByTestId("submit-action-form")).toBeEnabled());
     expect(screen.getByTestId("submit-action-form")).toHaveTextContent("Save & Submit");
     expect(CENTRA_SUCCESS_HEADER).toMatch(/Request submitted\./);
+  });
+
+  test("shows the file error above the attachment types once every file is removed", async () => {
+    vi.spyOn(components, "userPrompt").mockImplementation(({ onAccept }) => onAccept());
+    expect(screen.queryByText(CE_ATTACHMENT_REQUIRED_MESSAGE)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("ceTemplate-remove-file-proposal.png"));
+
+    const error = await screen.findByText(CE_ATTACHMENT_REQUIRED_MESSAGE);
+    expect(screen.getByTestId("attachments-section")).not.toContainElement(error);
+    expect(screen.getByTestId("submit-action-form")).toBeDisabled();
+
+    await upload("other");
+
+    await waitFor(() =>
+      expect(screen.queryByText(CE_ATTACHMENT_REQUIRED_MESSAGE)).not.toBeInTheDocument(),
+    );
+
+    await userEvent.click(screen.getByTestId("other-remove-file-proposal.png"));
+
+    const otherError = await screen.findByText(CE_ATTACHMENT_REQUIRED_MESSAGE);
+    expect(screen.getByTestId("attachments-section")).not.toContainElement(otherError);
+    expect(screen.getByTestId("submit-action-form")).toBeDisabled();
+
+    await upload("ceTemplate");
+
+    await waitFor(() =>
+      expect(screen.queryByText(CE_ATTACHMENT_REQUIRED_MESSAGE)).not.toBeInTheDocument(),
+    );
   });
 });

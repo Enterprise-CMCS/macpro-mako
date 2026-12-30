@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Fragment } from "react/jsx-runtime";
-import { useFormContext } from "react-hook-form";
+import { useFormContext, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import {
@@ -22,6 +23,7 @@ export type AttachmentsOptions = {
   title?: string;
   requiredIndicatorForTitle?: boolean;
   instructions?: JSX.Element[];
+  requiredMessage?: string;
   callout?: string;
   faqLink?: string;
   type?: string;
@@ -37,10 +39,15 @@ export const ActionFormAttachments = ({
   faqLink,
   requiredIndicatorForTitle,
   instructions,
+  requiredMessage,
   callout,
   type,
 }: ActionFormAttachmentsProps) => {
   const form = useFormContext();
+  const attachments = useWatch({ control: form.control, name: "attachments" });
+  const hasFiles = attachmentsFromSchema.some(([key]) => attachments?.[key]?.files?.length > 0);
+  const [hadFiles, setHadFiles] = useState(false);
+  if (hasFiles && !hadFiles) setHadFiles(true);
 
   const attachmentInstructions = instructions ?? [
     <AttachmentFAQInstructions faqLink={faqLink} />,
@@ -70,6 +77,15 @@ export const ActionFormAttachments = ({
           </Fragment>
         ))}
       </div>
+      {requiredMessage && (
+        <p
+          role="status"
+          aria-live="assertive"
+          className="text-[0.8rem] font-medium text-destructive empty:sr-only"
+        >
+          {hadFiles && !hasFiles && requiredMessage}
+        </p>
+      )}
       <section className="space-y-8" data-testid="attachments-section">
         {attachmentsFromSchema.map(([key, value]) => (
           <FormField
