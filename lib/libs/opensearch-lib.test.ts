@@ -28,6 +28,7 @@ async function importWithMockedClient(mockedClient: {
   search?: ReturnType<typeof vi.fn>;
   create?: ReturnType<typeof vi.fn>;
   update?: ReturnType<typeof vi.fn>;
+  bulk?: ReturnType<typeof vi.fn>;
 }) {
   vi.doMock("@aws-sdk/credential-provider-node", () => ({
     defaultProvider: () => async () => ({
@@ -97,6 +98,46 @@ describe("opensearch-lib tests", () => {
   });
 
   describe("bulkUpdateData tests", () => {
+    it("guards SMART-owned contacts on the current document during a SEA Tool upsert", async () => {
+      const bulk = vi.fn().mockResolvedValue({ body: { errors: false } });
+      const module = await importWithMockedClient({ bulk });
+      const document = {
+        id: "MD-0123.R00.00",
+        leadAnalystName: "SEA Tool CPOC",
+        leadAnalystEmail: "cpoc@example.test",
+        leadAnalystOfficerId: 67890,
+        reviewTeam: [{ name: "SEA Tool SRT", email: "srt@example.test" }],
+        subject: "Updated title",
+      };
+
+      await module.bulkUpdateData(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [document], {
+        preserveSmartAssignments: true,
+      });
+
+      expect(bulk).toHaveBeenCalledWith({
+        refresh: true,
+        body: [
+          { update: { _index: OPENSEARCH_INDEX, _id: document.id, retry_on_conflict: 3 } },
+          {
+            script: {
+              lang: "painless",
+              source: expect.stringContaining("ctx._source.smartAssignmentChangedAt != null"),
+              params: {
+                record: document,
+                assignmentFields: [
+                  "leadAnalystName",
+                  "leadAnalystEmail",
+                  "leadAnalystOfficerId",
+                  "reviewTeam",
+                ],
+              },
+            },
+            upsert: document,
+          },
+        ],
+      });
+    });
+
     it("throws on bulk item errors when requested by a retryable consumer", () => {
       expect(() =>
         assertBulkUpdateSucceeded(
