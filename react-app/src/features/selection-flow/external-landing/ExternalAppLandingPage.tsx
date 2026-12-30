@@ -6,7 +6,7 @@ import { FAQ_TAB } from "@/consts";
 import { SimplePageTitle } from "@/features";
 
 export enum EXTERNAL_APP {
-  MAC_PRO = "https://www.medicaid.gov/resources-for-states/medicaid-and-chip-program-macpro-portal/index.html#MACPro",
+  MAC_PRO = "https://www.medicaid.gov/resources-for-states/medicaid-and-chip-program-portal#MACPro",
   MMDL = "https://wms-mmdl.cms.gov/MMDL/faces/portal.jsp",
 }
 
