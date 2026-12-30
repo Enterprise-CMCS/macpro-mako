@@ -107,5 +107,17 @@ describe("Centra form", () => {
     await waitFor(() =>
       expect(screen.queryByText(CE_ATTACHMENT_REQUIRED_MESSAGE)).not.toBeInTheDocument(),
     );
+
+    await userEvent.click(screen.getByTestId("other-remove-file-proposal.png"));
+
+    const otherError = await screen.findByText(CE_ATTACHMENT_REQUIRED_MESSAGE);
+    expect(screen.getByTestId("attachments-section")).not.toContainElement(otherError);
+    expect(screen.getByTestId("submit-action-form")).toBeDisabled();
+
+    await upload("ceTemplate");
+
+    await waitFor(() =>
+      expect(screen.queryByText(CE_ATTACHMENT_REQUIRED_MESSAGE)).not.toBeInTheDocument(),
+    );
   });
 });
