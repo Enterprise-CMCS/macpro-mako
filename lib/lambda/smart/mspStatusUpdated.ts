@@ -155,11 +155,13 @@ const getWaiverRaiUpdates = (
     // A later status can still bring the request metadata up to date.
     const requestAdvanced =
       previousRequest === undefined || Date.parse(requestedAt) > previousRequest;
+    const canUpdateRaiId =
+      issuedRaiId &&
+      issuedRaiId !== previousRaiId &&
+      (!previousRaiId || event.status === "Pending - Second Clock");
     return {
       ...(requestAdvanced ? { raiRequestedDate: requestedAt } : {}),
-      ...(requestedDay !== previousDay || (!previousRaiId && smartIssuedRai)
-        ? { smartIssuedRai }
-        : {}),
+      ...(requestedDay !== previousDay || canUpdateRaiId ? { smartIssuedRai } : {}),
     };
   }
 

@@ -565,6 +565,72 @@ describe("handleMspStatusUpdated", () => {
   );
 
   it.each(["1915(b)", "1915(c)"] as const)(
+    "keeps the %s State response when Second Clock identifies a new RAI on the same day",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const document = {
+        raiRequestedDate: "2026-09-03T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        smartIssuedRai: { id: "first-rai", requestedDay },
+      };
+      const rai = (...ids: string[]) => ({
+        formalRaiRequested: true,
+        raiRequestedDate: requestedDay,
+        raiRecords: ids.map((raiRecordId) => ({ raiRecordId, raiSentDate: requestedDay })),
+      });
+
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          { status: "Pending - Second Clock", rai: rai("first-rai", "second-rai") },
+          document,
+        ),
+      );
+      const ambiguous = updateItemSpy.mock.calls[0][3];
+      expect(ambiguous).not.toHaveProperty("smartIssuedRai");
+
+      const secondClock = createWaiverContext(
+        authority,
+        {
+          status: "Pending - Second Clock",
+          statusChangedAt: "2026-09-03T21:00:00.000Z",
+          rai: rai("second-rai"),
+        },
+        { ...document, ...ambiguous },
+      );
+      await handleMspStatusUpdated(secondClock);
+      const updates = updateItemSpy.mock.calls[1][3];
+      expect(updates).toMatchObject({
+        secondClock: true,
+        stateStatus: "Under Review",
+        smartIssuedRai: { id: "second-rai", requestedDay },
+      });
+      expect(updates).not.toHaveProperty("raiRequestedDate");
+      expect(updates).not.toHaveProperty("raiReceivedDate");
+      expect(updates).not.toHaveProperty("raiWithdrawnDate");
+      expect(updates).not.toHaveProperty("raiWithdrawEnabled");
+
+      const afterSecondClock = { ...secondClock.existence.mainById!._source, ...updates };
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending RAI",
+            statusChangedAt: "2026-09-03T21:15:00.000Z",
+            rai: rai("second-rai"),
+          },
+          afterSecondClock,
+        ),
+      );
+      expect(updateItemSpy).toHaveBeenCalledTimes(2);
+      expect(afterSecondClock.raiReceivedDate).toBe(document.raiReceivedDate);
+      expect(getAvailableActions(TEST_STATE_SUBMITTER_USER, afterSecondClock)).not.toContain(
+        Action.RESPOND_TO_RAI,
+      );
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
     "backfills the current %s RAI identity while preserving the State response",
     async (authority) => {
       const requestedDay = "2026-09-03";
