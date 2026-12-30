@@ -77,13 +77,13 @@ export const ActionFormAttachments = ({
           </Fragment>
         ))}
       </div>
-      {requiredMessage && hadFiles && !hasFiles && (
+      {requiredMessage && (
         <p
           role="status"
           aria-live="assertive"
-          className="text-[0.8rem] font-medium text-destructive"
+          className="text-[0.8rem] font-medium text-destructive empty:sr-only"
         >
-          {requiredMessage}
+          {hadFiles && !hasFiles && requiredMessage}
         </p>
       )}
       <section className="space-y-8" data-testid="attachments-section">
