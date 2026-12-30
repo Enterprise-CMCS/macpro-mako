@@ -509,6 +509,111 @@ describe("handleMspStatusUpdated", () => {
     },
   );
 
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "syncs a newer %s RAI request from Second Clock after the State has already responded",
+    async (authority) => {
+      const document = {
+        raiRequestedDate: "2026-09-01T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        raiWithdrawnDate: "2026-09-01T19:00:00.000Z",
+        smartIssuedRai: { id: "first-rai", requestedDay: "2026-09-01" },
+      };
+      const rai = {
+        formalRaiRequested: true,
+        raiRequestedDate: "2026-09-03",
+        raiRecords: [{ raiRecordId: "second-rai", raiSentDate: "2026-09-03" }],
+      };
+
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          { status: "Pending RAI", statusChangedAt: "2026-09-03T17:00:00.000Z", rai },
+          document,
+        ),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+
+      await handleMspStatusUpdated(
+        createWaiverContext(authority, { status: "Pending - Second Clock", rai }, document),
+      );
+      const changes = updateItemSpy.mock.calls[0][3];
+      expect(changes).toMatchObject({
+        stateStatus: "Under Review",
+        secondClock: true,
+        raiRequestedDate: "2026-09-03T04:00:00.000Z",
+        smartIssuedRai: { id: "second-rai", requestedDay: "2026-09-03" },
+      });
+      expect(changes).not.toHaveProperty("raiReceivedDate");
+      expect(changes).not.toHaveProperty("raiWithdrawnDate");
+      expect(changes).not.toHaveProperty("raiWithdrawEnabled");
+
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending - Second Clock",
+            statusChangedAt: "2026-09-03T21:00:00.000Z",
+            rai: { ...rai, raiRequestedDate: "2026-09-01" },
+          },
+          { ...document, ...changes },
+        ),
+      );
+      const laterChanges = updateItemSpy.mock.calls[1][3];
+      expect(laterChanges).not.toHaveProperty("raiRequestedDate");
+      expect(laterChanges).not.toHaveProperty("smartIssuedRai");
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "backfills the current %s RAI identity while preserving the State response",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const document = {
+        raiRequestedDate: "2026-09-03T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+      };
+      const pendingRai = (...ids: string[]) => ({
+        status: "Pending RAI",
+        statusChangedAt: "2026-09-03T15:00:00.000Z",
+        rai: {
+          formalRaiRequested: true,
+          raiRequestedDate: requestedDay,
+          raiRecords: ids.map((raiRecordId) => ({ raiRecordId, raiSentDate: requestedDay })),
+        },
+      });
+
+      await handleMspStatusUpdated(
+        createWaiverContext(authority, pendingRai("first-rai", "second-rai"), document),
+      );
+      expect(updateItemSpy).not.toHaveBeenCalled();
+
+      await handleMspStatusUpdated(
+        createWaiverContext(authority, pendingRai("first-rai"), document),
+      );
+      expect(updateItemSpy.mock.calls[0][3]).toEqual({
+        smartIssuedRai: { id: "first-rai", requestedDay },
+      });
+      const next = createWaiverContext(
+        authority,
+        { ...pendingRai("second-rai"), statusChangedAt: "2026-09-03T20:00:00.000Z" },
+        { ...document, ...updateItemSpy.mock.calls[0][3] },
+      );
+      await handleMspStatusUpdated(next);
+      const updates = updateItemSpy.mock.calls[1][3];
+      expect(updates).toMatchObject({
+        stateStatus: "RAI Issued",
+        raiReceivedDate: null,
+        smartIssuedRai: { id: "second-rai", requestedDay },
+      });
+      expect(
+        getAvailableActions(TEST_STATE_SUBMITTER_USER, {
+          ...next.existence.mainById!._source,
+          ...updates,
+        }),
+      ).toContain(Action.RESPOND_TO_RAI);
+    },
+  );
+
   it("retains a State package withdrawal request until SMART reports the waiver withdrawn", async () => {
     const document = { seatoolStatus: SEATOOL_STATUS.WITHDRAW_REQUESTED, locked: true };
     await handleMspStatusUpdated(createWaiverContext("1915(b)", {}, document));
