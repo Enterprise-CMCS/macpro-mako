@@ -133,6 +133,25 @@ describe("FilterChips", () => {
       expect(screen.getByText(`Test: ${expected}`)).toBeInTheDocument();
     });
 
+    it("should show an Eastern column's range in Eastern Time", () => {
+      render(
+        <ChipDate
+          key="test-chip-bool"
+          index={1}
+          filter={{
+            label: "Test",
+            value: { gte: "2026-12-11T05:00:00.000Z", lte: "2026-12-18T04:59:59.999Z" },
+            type: "range",
+            prefix: "must",
+            field: "makoChangedDate",
+          }}
+          openDrawer={openDrawer}
+          clearFilter={clearFilter}
+        />,
+      );
+      expect(screen.getByText("Test: 12/11/2026 - 12/17/2026")).toBeInTheDocument();
+    });
+
     it("should not show a label if no label is provided", () => {
       render(
         <ChipDate
