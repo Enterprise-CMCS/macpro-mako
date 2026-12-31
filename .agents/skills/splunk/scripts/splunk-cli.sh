@@ -1,6 +1,6 @@
 #!/bin/bash
 # Splunk CLI - bash wrapper
-# Source this file:  source .github/skills/splunk/scripts/splunk-cli.sh
+# Source this file:  source .agents/skills/splunk/scripts/splunk-cli.sh
 
 SPLUNK_CLI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
