@@ -1444,11 +1444,11 @@ const items: Record<string, TestItemResult> = {
       authority: "CHIP SPA",
       state: "VA",
       leadAnalystName: "lead test",
-      leadAnalystEmail: "Lead test email",
+      leadAnalystEmail: "cpoc@example.com",
       reviewTeam: [
         {
           name: "Test",
-          email: "testemail",
+          email: "srt@example.com",
         },
       ],
       origin: "OneMAC",

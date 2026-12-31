@@ -1,10 +1,13 @@
-import { SESClient } from "@aws-sdk/client-ses";
+import { SendEmailCommand, SESClient } from "@aws-sdk/client-ses";
 import { SQSClient } from "@aws-sdk/client-sqs";
 import { Context } from "aws-lambda";
-import { KafkaEvent, KafkaRecord } from "shared-types";
+import * as emailLib from "libs/email";
+import * as os from "libs/opensearch-lib";
+import { KafkaEvent, KafkaRecord, opensearch } from "shared-types";
+import * as sharedUtils from "shared-utils";
 import { beforeEach, describe, expect, it, MockInstance, vi } from "vitest";
 
-import { handler, sendEmail, validateEmailTemplate } from "./processEmails";
+import { handler, processAndSendEmails, sendEmail, validateEmailTemplate } from "./processEmails";
 
 let sesSendSpy: MockInstance;
 let sqsSendSpy: MockInstance;
@@ -14,6 +17,102 @@ beforeEach(() => {
     $metadata: { httpStatusCode: 200 },
   } as never);
   sqsSendSpy = vi.spyOn(SQSClient.prototype, "send").mockResolvedValue({} as never);
+});
+
+describe("waiver package action recipients", () => {
+  const config = {
+    emailAddressLookupSecretName: "test-waiver-emails",
+    applicationEndpointUrl: "https://onemac.example.com/",
+    osDomain: "https://search.example.com",
+    region: "us-east-1",
+    DLQ_URL: "test-dlq",
+    userPoolId: "test-pool",
+    configurationSetName: "test-config",
+    isDev: false,
+  };
+  const upload = {
+    event: "upload-subsequent-documents",
+    id: "MD-1234.R01.01",
+    origin: "mako",
+    timestamp: Date.parse("2026-09-11T04:00:00Z"),
+    submitterName: "State Submitter",
+    submitterEmail: "state@example.com",
+    additionalInformation: null,
+    attachments: {},
+  } as const;
+
+  beforeEach(() => {
+    vi.spyOn(emailLib, "getAllStateUsersFromOpenSearch").mockResolvedValueOnce([]);
+    vi.spyOn(sharedUtils, "getSecret").mockResolvedValueOnce(
+      JSON.stringify({
+        sourceEmail: "sender@example.com",
+        osgEmail: ["Review Group <srt@example.com>"],
+      }),
+    );
+  });
+
+  it.each([
+    {
+      authority: "1915(b)",
+      expected: ["Test CPOC <cpoc@example.com>", "Test SRT <srt@example.com>"],
+    },
+    {
+      authority: "1915(c)",
+      expected: ["Review Group <srt@example.com>", "Test CPOC <cpoc@example.com>"],
+    },
+  ])("sends the $authority notification once per mailbox", async ({ authority, expected }) => {
+    vi.spyOn(os, "getItemAndThrowAllErrors").mockResolvedValueOnce({
+      found: true,
+      _index: "main",
+      _id: upload.id,
+      _score: 1,
+      sort: [],
+      _source: {
+        authority,
+        actionType: "Amend",
+        leadAnalystName: "Test CPOC",
+        leadAnalystEmail: "cpoc@example.com",
+        reviewTeam: [
+          { name: "SRT Sharing CPOC Mailbox", email: "CPOC@example.com" },
+          { name: "Test SRT", email: "srt@example.com" },
+          { name: "Second SRT Sharing Mailbox", email: "SRT@example.com" },
+        ],
+      } as opensearch.main.Document,
+    });
+
+    await processAndSendEmails({ ...upload, authority }, upload.id, config);
+
+    expect(sesSendSpy).toHaveBeenCalledTimes(2);
+    const [cmsEmail, stateEmail] = sesSendSpy.mock.calls.map(
+      ([command]) => (command as SendEmailCommand).input.Destination?.ToAddresses,
+    );
+    expect(cmsEmail).toEqual(expected);
+    expect(stateEmail).toEqual(["State Submitter <state@example.com>"]);
+  });
+
+  it("still sends the 1915(b) State confirmation after the SMART roster is cleared", async () => {
+    const authority = "1915(b)";
+    vi.spyOn(os, "getItemAndThrowAllErrors").mockResolvedValueOnce({
+      found: true,
+      _index: "main",
+      _id: upload.id,
+      _score: 1,
+      sort: [],
+      _source: {
+        authority,
+        actionType: "Amend",
+        leadAnalystName: null,
+        leadAnalystEmail: null,
+        reviewTeam: [],
+      } as unknown as opensearch.main.Document,
+    });
+
+    await processAndSendEmails({ ...upload, authority }, upload.id, config);
+
+    expect(sesSendSpy).toHaveBeenCalledTimes(1);
+    const command = sesSendSpy.mock.calls[0][0] as SendEmailCommand;
+    expect(command.input.Destination?.ToAddresses).toEqual(["State Submitter <state@example.com>"]);
+  });
 });
 
 describe("process emails Handler", () => {
