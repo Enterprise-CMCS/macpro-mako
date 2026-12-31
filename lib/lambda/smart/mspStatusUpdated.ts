@@ -157,10 +157,10 @@ const getWaiverRaiUpdates = (
   const previousRaiId =
     document.smartIssuedRai?.requestedDay === previousDay ? document.smartIssuedRai?.id : undefined;
   const smartIssuedRai = issuedRaiId ? { id: issuedRaiId, requestedDay } : null;
+  const requestAdvanced = previousRequest === undefined || requestedTimestamp > previousRequest;
   if (seatoolStatus !== SEATOOL_STATUS.PENDING_RAI) {
     // The State may have responded before the Pending RAI event arrived.
     // A later status can still bring the request metadata up to date.
-    const requestAdvanced = previousRequest === undefined || requestedTimestamp > previousRequest;
     const canUpdateRaiId =
       issuedRaiId &&
       issuedRaiId !== previousRaiId &&
@@ -171,8 +171,8 @@ const getWaiverRaiUpdates = (
     };
   }
 
-  const isNewRai =
-    issuedRaiId && previousRaiId ? issuedRaiId !== previousRaiId : requestedDay !== previousDay;
+  const requestChanged = requestHasTime ? requestAdvanced : requestedDay !== previousDay;
+  const isNewRai = issuedRaiId && previousRaiId ? issuedRaiId !== previousRaiId : requestChanged;
   if (!isNewRai) {
     return {
       ...(requestedDay !== previousDay ? { raiRequestedDate: requestedAt } : {}),
