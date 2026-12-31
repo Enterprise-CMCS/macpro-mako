@@ -110,6 +110,7 @@ export type Document = AppkDocument &
     smartRecordType?: SmartRecordType;
     smartStatus?: string;
     smartStatusChangedAt?: string | number;
+    smartIssuedRai?: { id: string; requestedDay: string } | null;
     smartAdministrativeChangedAt?: string | number;
     smartAdministrativePreviousId?: string;
     smartPackageDetailsChangedAt?: string | number;

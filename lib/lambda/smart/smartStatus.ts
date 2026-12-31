@@ -1,4 +1,4 @@
-import { SEATOOL_STATUS } from "shared-types";
+import { type AuthorityUnion, SEATOOL_STATUS } from "shared-types";
 
 export const SMART_STATUS_VALUES = [
   "Intake Needed",
@@ -54,7 +54,7 @@ const CHIP_STATUS_CROSSWALK: Record<ChipSmartStatus, SmartStatusMapping> = {
  */
 export const mapSmartStatus = (
   smartStatus: string,
-  authority: "Medicaid SPA" | "CHIP SPA" = "Medicaid SPA",
+  authority: AuthorityUnion = "Medicaid SPA",
 ): SmartStatusMapping | undefined => {
   if (authority === "CHIP SPA") {
     return Object.hasOwn(CHIP_STATUS_CROSSWALK, smartStatus)
@@ -72,6 +72,7 @@ export const mapSmartStatus = (
     case "Pending - Second Clock":
       return { seatoolStatus: SEATOOL_STATUS.PENDING, secondClock: true };
     case "Pending Concurrence":
+      if (authority === "1915(b)") return undefined;
       return { seatoolStatus: SEATOOL_STATUS.PENDING_CONCURRENCE };
     case "Pending Approval":
       return { seatoolStatus: SEATOOL_STATUS.PENDING_APPROVAL };
