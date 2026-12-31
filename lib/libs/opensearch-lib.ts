@@ -5,7 +5,7 @@ import * as aws4 from "aws4";
 import { aws4Interceptor } from "aws4-axios";
 import axios from "axios";
 import type { OutgoingHttpHeaders } from "http";
-import { opensearch } from "shared-types";
+import { finalDispositionStatuses, opensearch } from "shared-types";
 import { Document as OSDocument, ItemResult } from "shared-types/opensearch/main";
 
 import { getDomainAndNamespace } from "./utils";
@@ -199,6 +199,11 @@ const mergeSeaToolRecord = `
       ctx._source[field.getKey()] = field.getValue();
     }
   }
+  if (smartOwnsAssignments && params.record.containsKey('initialIntakeNeeded')) {
+    def leadAnalystName = ctx._source.leadAnalystName;
+    ctx._source.initialIntakeNeeded = (leadAnalystName == null || leadAnalystName.length() == 0)
+      && !params.finalDispositionStatuses.contains(ctx._source.seatoolStatus);
+  }
 `;
 
 export const assertBulkUpdateSucceeded = (
@@ -234,7 +239,11 @@ export async function bulkUpdateData(
           script: {
             lang: "painless",
             source: mergeSeaToolRecord,
-            params: { record: doc, assignmentFields: smartAssignmentFields },
+            params: {
+              record: doc,
+              assignmentFields: smartAssignmentFields,
+              finalDispositionStatuses,
+            },
           },
           upsert: doc,
         },

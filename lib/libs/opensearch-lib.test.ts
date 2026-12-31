@@ -4,6 +4,7 @@ import {
   OPENSEARCH_INDEX_NAMESPACE,
 } from "mocks";
 import { mockedServiceServer as mockedServer } from "mocks/server";
+import { finalDispositionStatuses, SEATOOL_STATUS } from "shared-types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -98,16 +99,18 @@ describe("opensearch-lib tests", () => {
   });
 
   describe("bulkUpdateData tests", () => {
-    it("guards SMART-owned contacts on the current document during a SEA Tool upsert", async () => {
+    it("preserves SMART contacts and derives intake from the merged record during a SEA Tool upsert", async () => {
       const bulk = vi.fn().mockResolvedValue({ body: { errors: false } });
       const module = await importWithMockedClient({ bulk });
       const document = {
         id: "MD-0123.R00.00",
-        leadAnalystName: "SEA Tool CPOC",
+        leadAnalystName: undefined,
         leadAnalystEmail: "cpoc@example.test",
         leadAnalystOfficerId: 67890,
         reviewTeam: [{ name: "SEA Tool SRT", email: "srt@example.test" }],
         subject: "Updated title",
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        initialIntakeNeeded: true,
       };
 
       await module.bulkUpdateData(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [document], {
@@ -130,12 +133,19 @@ describe("opensearch-lib tests", () => {
                   "leadAnalystOfficerId",
                   "reviewTeam",
                 ],
+                finalDispositionStatuses,
               },
             },
             upsert: document,
           },
         ],
       });
+      const { source } = bulk.mock.calls[0][0].body[1].script;
+      expect(source).toContain("def leadAnalystName = ctx._source.leadAnalystName");
+      expect(source).toContain("ctx._source.initialIntakeNeeded = (leadAnalystName == null");
+      expect(source).toContain(
+        "!params.finalDispositionStatuses.contains(ctx._source.seatoolStatus)",
+      );
     });
 
     it("throws on bulk item errors when requested by a retryable consumer", () => {
