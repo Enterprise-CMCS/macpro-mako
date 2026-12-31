@@ -1003,6 +1003,11 @@ describe("insertOneMacRecordsFromKafkaIntoMako", () => {
 describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
   const TOPIC = "--mako--branch-name--aws.seatool.ksql.onemac.three.agg.State_Plan";
 
+  const expectSeatoolBulkUpdate = (records: unknown[]) =>
+    expect(bulkUpdateDataSpy).toHaveBeenCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, records, {
+      preserveSmartAssignments: true,
+    });
+
   afterEach(() => {
     vi.clearAllMocks();
   });
@@ -1067,7 +1072,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Initial Review",
         approvedEffectiveDate: ISO_DATETIME,
@@ -1178,7 +1183,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
   it("Fails to add kafka record missing title", async () => {
     await insertNewSeatoolRecordsFromKafkaIntoMako(
@@ -1240,7 +1245,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
   it("outputs kafka records into mako records if mako record is not found", async () => {
     await insertNewSeatoolRecordsFromKafkaIntoMako(
@@ -1302,7 +1307,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Initial Review",
         approvedEffectiveDate: ISO_DATETIME,
@@ -1414,7 +1419,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Initial Review",
         approvedEffectiveDate: ISO_DATETIME,
@@ -1528,7 +1533,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Initial Review",
         approvedEffectiveDate: ISO_DATETIME,
@@ -1640,7 +1645,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
 
   it("skips records with no value property", async () => {
@@ -1655,7 +1660,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toHaveBeenCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
 
   it("skips over records with no key property", async () => {
@@ -1718,7 +1723,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
 
   it("skips over records with invalid properties", async () => {
@@ -1734,7 +1739,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
     expect(logErrorSpy).toBeCalledWith({
       type: "badparse",
       metadata: expect.any(Object),
@@ -1802,7 +1807,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
   });
 
   it("skips over records that fail SEATOOL safeParse", async () => {
@@ -1864,7 +1869,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, []);
+    expectSeatoolBulkUpdate([]);
     expect(logErrorSpy).toBeCalledWith({
       type: "validation",
       metadata: expect.any(Object),
@@ -1932,7 +1937,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Initial Review",
         approvedEffectiveDate: ISO_DATETIME,
@@ -2051,7 +2056,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Respond to Formal RAI",
         approvedEffectiveDate: ISO_DATETIME,
@@ -2170,7 +2175,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Respond to Formal RAI",
         approvedEffectiveDate: ISO_DATETIME,
@@ -2289,7 +2294,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Respond to Formal RAI",
         approvedEffectiveDate: ISO_DATETIME,
@@ -2408,7 +2413,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Respond to Formal RAI",
         approvedEffectiveDate: ISO_DATETIME,
@@ -2527,7 +2532,7 @@ describe("insertNewSeatoolRecordsFromKafkaIntoMako", () => {
       TOPIC,
     );
 
-    expect(bulkUpdateDataSpy).toBeCalledWith(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [
+    expectSeatoolBulkUpdate([
       {
         actionType: "Respond to Formal RAI",
         approvedEffectiveDate: ISO_DATETIME,

@@ -86,7 +86,7 @@ const packageById = (
 ): Awaited<ReturnType<typeof os.getItem>> =>
   ({
     found: true,
-    _id: PACKAGE_ID,
+    _id: overrides.id ?? PACKAGE_ID,
     _source: { ...packageDocument, ...overrides },
   }) as Awaited<ReturnType<typeof os.getItem>>;
 
@@ -94,7 +94,9 @@ const packageSearch = (
   overrides: Partial<opensearch.main.Document> = {},
 ): Awaited<ReturnType<typeof os.search>> =>
   ({
-    hits: { hits: [{ _id: PACKAGE_ID, _source: { ...packageDocument, ...overrides } }] },
+    hits: {
+      hits: [{ _id: overrides.id ?? PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
+    },
   }) as Awaited<ReturnType<typeof os.search>>;
 
 const createContext = (
@@ -190,6 +192,80 @@ describe("handleMspAssignmentUpdated", () => {
     );
     expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
   });
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "replaces and clears the %s roster while preserving package activity",
+    async (authority) => {
+      const id = "MD-1234.R01.01";
+      const storedPackage = {
+        id,
+        authority,
+        changedDate: "2026-09-10T16:00:00.000Z",
+        makoChangedDate: "2026-09-10T16:00:00.000Z",
+      };
+      getItemSpy.mockResolvedValue(packageById(storedPackage));
+      const context = createContext({
+        event: {
+          ...event,
+          id,
+          authority,
+          srtMember: [
+            ...members,
+            {
+              ...members[1],
+              srtAssignmentId: "second-srt-assignment",
+              fullName: "Second Active SRT User",
+              email: "second@example.com",
+            },
+          ],
+        },
+        kafkaKey: id,
+        existence: {
+          mainById: packageById(storedPackage),
+          mainBySpaWaiverId: packageSearch(storedPackage),
+          changelogById: emptySearch,
+        },
+      });
+
+      await handleMspAssignmentUpdated(context);
+      const updates = updateItemSpy.mock.calls[0][3];
+      expect(updateItemSpy.mock.calls[0][2]).toBe(id);
+      expect(updates).toMatchObject({
+        leadAnalystName: "Test CPOC User",
+        smartCpocContactId: members[0].contactId,
+        smartAssignmentChangedAt: CREATED_AT,
+        reviewTeam: [
+          { name: "Test SRT User", email: "srt@example.com" },
+          { name: "Second Active SRT User", email: "second@example.com" },
+        ],
+      });
+      for (const field of [
+        "changedDate",
+        "makoChangedDate",
+        "seatoolStatus",
+        "statusDate",
+        "origin",
+        "submissionDate",
+      ]) {
+        expect(updates).not.toHaveProperty(field);
+      }
+
+      getItemSpy.mockResolvedValue(packageById({ ...storedPackage, ...updates }));
+      await handleMspAssignmentUpdated({
+        ...context,
+        event: { ...context.event, createdAt: "2026-09-11T03:00:00.000Z", srtMember: [] },
+      });
+      expect(updateItemSpy.mock.calls[1][3]).toMatchObject({
+        leadAnalystName: null,
+        leadAnalystEmail: null,
+        smartCpocContactId: null,
+        smartSrtRoster: [],
+        reviewTeam: [],
+      });
+      expect(updateItemSpy.mock.calls[1][3]).not.toHaveProperty("makoChangedDate");
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it("changes and clears the CPOC from a complete roster snapshot", async () => {
     const changedMembers = members.map((member) => ({
@@ -353,7 +429,7 @@ describe("handleMspAssignmentUpdated", () => {
     expect(updateItemSpy).not.toHaveBeenCalled();
   });
 
-  it.each(["Medicaid SPA", "CHIP SPA"])(
+  it.each(["Medicaid SPA", "CHIP SPA", "1915(b)", "1915(c)"])(
     "ignores identical %s replays when OpenSearch returns roster fields in a different order",
     async (authority) => {
       const storedPackage = {

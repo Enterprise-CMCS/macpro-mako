@@ -87,11 +87,16 @@ const prettyPrintJsonInObject = (obj: any): any => {
 export async function bulkUpdateDataWrapper(
   docs: { id: string; [key: string]: unknown }[],
   baseIndex: BaseIndex,
+  options?: os.BulkUpdateOptions,
 ) {
   try {
     const { domain, index } = getDomainAndNamespace(baseIndex);
 
-    await os.bulkUpdateData(domain, index, docs);
+    if (options) {
+      await os.bulkUpdateData(domain, index, docs, options);
+    } else {
+      await os.bulkUpdateData(domain, index, docs);
+    }
   } catch (error) {
     console.log({ error });
     logError({
