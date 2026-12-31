@@ -645,6 +645,66 @@ describe("handleMspStatusUpdated", () => {
   );
 
   it.each(["1915(b)", "1915(c)"] as const)(
+    "uses the %s request timestamp to distinguish same-day RAIs with no unique ID",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const previousRequest = "2026-09-03T14:00:00.000Z";
+      const nextRequest = "2026-09-03T19:00:00.000Z";
+      const document = {
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        raiRequestedDate: previousRequest,
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        raiWithdrawEnabled: true,
+        smartIssuedRai: { id: "previous-rai", requestedDay },
+      };
+      const ambiguousRecords = [
+        { raiRecordId: "previous-rai", raiSentDate: previousRequest },
+        { raiRecordId: "next-rai", raiSentDate: nextRequest },
+      ];
+      const pendingRai = (raiRequestedDate: string, raiRecords?: typeof ambiguousRecords) =>
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending RAI",
+            rai: { formalRaiRequested: true, raiRequestedDate, raiRecords },
+          },
+          document,
+        );
+
+      for (const requestedAt of [requestedDay, previousRequest, "2026-09-03T17:00:00.000Z"]) {
+        await handleMspStatusUpdated(pendingRai(requestedAt, ambiguousRecords));
+        expect(updateItemSpy).toHaveBeenCalledOnce();
+        expect(updateItemSpy.mock.calls[0][3]).toEqual({
+          smartStatus: "Pending RAI",
+          smartStatusChangedAt: STATUS_CHANGED_AT,
+        });
+        updateItemSpy.mockClear();
+      }
+
+      for (const raiRecords of [undefined, ambiguousRecords]) {
+        const next = pendingRai(nextRequest, raiRecords);
+        await handleMspStatusUpdated(next);
+        const updates = updateItemSpy.mock.calls[0][3];
+        expect(updates).toMatchObject({
+          stateStatus: "RAI Issued",
+          raiRequestedDate: nextRequest,
+          raiReceivedDate: null,
+          raiWithdrawnDate: null,
+          raiWithdrawEnabled: false,
+          smartIssuedRai: null,
+        });
+        expect(
+          getAvailableActions(TEST_STATE_SUBMITTER_USER, {
+            ...next.existence.mainById!._source,
+            ...updates,
+          }),
+        ).toContain(Action.RESPOND_TO_RAI);
+        updateItemSpy.mockClear();
+      }
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
     "backfills the current %s RAI identity while preserving the State response",
     async (authority) => {
       const requestedDay = "2026-09-03";
