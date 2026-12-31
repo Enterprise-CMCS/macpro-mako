@@ -240,6 +240,7 @@ describe("handleMspAssignmentUpdated", () => {
         ],
       });
       for (const field of [
+        "changedDate",
         "makoChangedDate",
         "seatoolStatus",
         "statusDate",

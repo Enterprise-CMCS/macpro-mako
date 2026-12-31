@@ -155,28 +155,31 @@ const getWaiverRaiUpdates = (
     // A later status can still bring the request metadata up to date.
     const requestAdvanced =
       previousRequest === undefined || Date.parse(requestedAt) > previousRequest;
+    const canUpdateRaiId =
+      issuedRaiId &&
+      issuedRaiId !== previousRaiId &&
+      (!previousRaiId || event.status === "Pending - Second Clock");
     return {
       ...(requestAdvanced ? { raiRequestedDate: requestedAt } : {}),
-      ...(requestedDay !== previousDay || (!previousRaiId && smartIssuedRai)
-        ? { smartIssuedRai }
-        : {}),
+      ...(requestedDay !== previousDay || canUpdateRaiId ? { smartIssuedRai } : {}),
     };
   }
 
   const isNewRai =
     issuedRaiId && previousRaiId ? issuedRaiId !== previousRaiId : requestedDay !== previousDay;
-  const lastResponse = getTimestampInMilliseconds(document.raiReceivedDate);
-  const isUnlinkedOlderRequest =
-    previousDay === undefined &&
-    lastResponse !== undefined &&
-    requestedDay <= formatDateToET(lastResponse, "yyyy-MM-dd", false);
-
-  if (isUnlinkedOlderRequest) return {};
   if (!isNewRai) {
     return {
       ...(requestedDay !== previousDay ? { raiRequestedDate: requestedAt } : {}),
       ...(smartIssuedRai ? { smartIssuedRai } : {}),
     };
+  }
+
+  const lastResponse = getTimestampInMilliseconds(document.raiReceivedDate);
+  if (lastResponse !== undefined) {
+    const responseDay = formatDateToET(lastResponse, "yyyy-MM-dd", false);
+    if (requestedDay < responseDay || (requestedDay === responseDay && previousDay === undefined)) {
+      return {};
+    }
   }
 
   return {
@@ -442,11 +445,16 @@ export const handleMspStatusUpdated = async (context: SmartOnemacEventContext): 
     const canBackfillRai =
       !resolution.document.smartIssuedRai &&
       updates.smartIssuedRai &&
+      updates.raiRequestedDate === undefined &&
       updates.raiReceivedDate !== null;
     const backfill = canBackfillRai
       ? { ...identityBackfill, smartIssuedRai: updates.smartIssuedRai }
       : identityBackfill;
-    if (Object.keys(backfill).length > 0) await updatePackage(backfill);
+    await updatePackage({
+      ...backfill,
+      smartStatus: updates.smartStatus,
+      smartStatusChangedAt: updates.smartStatusChangedAt,
+    });
     return;
   }
 

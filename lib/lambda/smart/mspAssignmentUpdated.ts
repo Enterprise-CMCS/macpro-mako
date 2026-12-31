@@ -155,8 +155,10 @@ export const handleSmartAssignmentUpdated = async (
       .map((member) => ({ name: member.fullName, email: member.email ?? "" })),
     ...(event.authority === "1915(b)" || event.authority === "1915(c)"
       ? {}
-      : { makoChangedDate: latestIsoDate(document.makoChangedDate, changedAt) }),
-    changedDate: latestIsoDate(document.changedDate, changedAt),
+      : {
+          makoChangedDate: latestIsoDate(document.makoChangedDate, changedAt),
+          changedDate: latestIsoDate(document.changedDate, changedAt),
+        }),
     operationType: event.operationType,
   };
   if (

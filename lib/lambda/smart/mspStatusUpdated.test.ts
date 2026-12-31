@@ -483,7 +483,13 @@ describe("handleMspStatusUpdated", () => {
       await handleMspStatusUpdated(
         createWaiverContext(authority, status([previousRai, nextRai]), document),
       );
-      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(updateItemSpy.mock.calls.map((call) => call[3])).toEqual(
+        Array(2).fill({
+          smartStatus: "Pending RAI",
+          smartStatusChangedAt: "2026-09-03T20:26:46.223Z",
+        }),
+      );
+      updateItemSpy.mockClear();
 
       const next = createWaiverContext(
         authority,
@@ -531,7 +537,11 @@ describe("handleMspStatusUpdated", () => {
           document,
         ),
       );
-      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(updateItemSpy.mock.calls[0][3]).toEqual({
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: "2026-09-03T17:00:00.000Z",
+      });
+      updateItemSpy.mockClear();
 
       await handleMspStatusUpdated(
         createWaiverContext(authority, { status: "Pending - Second Clock", rai }, document),
@@ -565,6 +575,76 @@ describe("handleMspStatusUpdated", () => {
   );
 
   it.each(["1915(b)", "1915(c)"] as const)(
+    "keeps the %s State response when Second Clock identifies a new RAI on the same day",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const document = {
+        raiRequestedDate: "2026-09-03T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        smartIssuedRai: { id: "first-rai", requestedDay },
+      };
+      const rai = (...ids: string[]) => ({
+        formalRaiRequested: true,
+        raiRequestedDate: requestedDay,
+        raiRecords: ids.map((raiRecordId) => ({ raiRecordId, raiSentDate: requestedDay })),
+      });
+
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          { status: "Pending - Second Clock", rai: rai("first-rai", "second-rai") },
+          document,
+        ),
+      );
+      const ambiguous = updateItemSpy.mock.calls[0][3];
+      expect(ambiguous).not.toHaveProperty("smartIssuedRai");
+
+      const secondClock = createWaiverContext(
+        authority,
+        {
+          status: "Pending - Second Clock",
+          statusChangedAt: "2026-09-03T21:00:00.000Z",
+          rai: rai("second-rai"),
+        },
+        { ...document, ...ambiguous },
+      );
+      await handleMspStatusUpdated(secondClock);
+      const updates = updateItemSpy.mock.calls[1][3];
+      expect(updates).toMatchObject({
+        secondClock: true,
+        stateStatus: "Under Review",
+        smartIssuedRai: { id: "second-rai", requestedDay },
+      });
+      expect(updates).not.toHaveProperty("raiRequestedDate");
+      expect(updates).not.toHaveProperty("raiReceivedDate");
+      expect(updates).not.toHaveProperty("raiWithdrawnDate");
+      expect(updates).not.toHaveProperty("raiWithdrawEnabled");
+
+      const afterSecondClock = { ...secondClock.existence.mainById!._source, ...updates };
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending RAI",
+            statusChangedAt: "2026-09-03T21:15:00.000Z",
+            rai: rai("second-rai"),
+          },
+          afterSecondClock,
+        ),
+      );
+      expect(updateItemSpy).toHaveBeenCalledTimes(3);
+      expect(updateItemSpy.mock.calls[2][3]).toEqual({
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: "2026-09-03T21:15:00.000Z",
+      });
+      expect(afterSecondClock.raiReceivedDate).toBe(document.raiReceivedDate);
+      expect(getAvailableActions(TEST_STATE_SUBMITTER_USER, afterSecondClock)).not.toContain(
+        Action.RESPOND_TO_RAI,
+      );
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
     "backfills the current %s RAI identity while preserving the State response",
     async (authority) => {
       const requestedDay = "2026-09-03";
@@ -585,13 +665,19 @@ describe("handleMspStatusUpdated", () => {
       await handleMspStatusUpdated(
         createWaiverContext(authority, pendingRai("first-rai", "second-rai"), document),
       );
-      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(updateItemSpy.mock.calls[0][3]).toEqual({
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: "2026-09-03T15:00:00.000Z",
+      });
+      updateItemSpy.mockClear();
 
       await handleMspStatusUpdated(
         createWaiverContext(authority, pendingRai("first-rai"), document),
       );
       expect(updateItemSpy.mock.calls[0][3]).toEqual({
         smartIssuedRai: { id: "first-rai", requestedDay },
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: "2026-09-03T15:00:00.000Z",
       });
       const next = createWaiverContext(
         authority,
@@ -617,10 +703,20 @@ describe("handleMspStatusUpdated", () => {
   it("retains a State package withdrawal request until SMART reports the waiver withdrawn", async () => {
     const document = { seatoolStatus: SEATOOL_STATUS.WITHDRAW_REQUESTED, locked: true };
     await handleMspStatusUpdated(createWaiverContext("1915(b)", {}, document));
-    expect(updateItemSpy).not.toHaveBeenCalled();
+    const blocked = updateItemSpy.mock.calls[0][3];
+    expect(blocked).toEqual({
+      smartStatus: "Pending - First Clock",
+      smartStatusChangedAt: "2026-09-03T20:26:46.223Z",
+    });
 
-    await handleMspStatusUpdated(createWaiverContext("1915(b)", { status: "Withdrawn" }, document));
-    expect(updateItemSpy.mock.calls[0][3]).toMatchObject({
+    await handleMspStatusUpdated(
+      createWaiverContext(
+        "1915(b)",
+        { status: "Withdrawn", statusChangedAt: "2026-09-03T21:00:00.000Z" },
+        { ...document, ...blocked },
+      ),
+    );
+    expect(updateItemSpy.mock.calls[1][3]).toMatchObject({
       stateStatus: "Package Withdrawn",
       finalDispositionDate: "2026-09-03T04:00:00.000Z",
     });
@@ -638,16 +734,43 @@ describe("handleMspStatusUpdated", () => {
       status: "Pending RAI",
       rai: { formalRaiRequested: true, raiRequestedDate: "2026-09-03" },
     };
-    await handleMspStatusUpdated(createWaiverContext("1915(b)", pendingRai, document));
-    expect(updateItemSpy).not.toHaveBeenCalled();
+    await handleMspStatusUpdated(
+      createWaiverContext(
+        "1915(b)",
+        {
+          status: "Pending - Second Clock",
+          statusChangedAt: "2026-09-03T21:00:00.000Z",
+          rai: {
+            formalRaiRequested: true,
+            raiRequestedDate: "2026-09-04",
+            raiRecords: [{ raiRecordId: "future-cycle", raiSentDate: "2026-09-04" }],
+          },
+        },
+        document,
+      ),
+    );
+    const blocked = updateItemSpy.mock.calls[0][3];
+    expect(blocked).toEqual({
+      smartStatus: "Pending - Second Clock",
+      smartStatusChangedAt: "2026-09-03T21:00:00.000Z",
+    });
+    const afterBlocked = { ...document, ...blocked };
+    await handleMspStatusUpdated(
+      createWaiverContext(
+        "1915(b)",
+        { ...pendingRai, statusChangedAt: "2026-09-03T20:45:00.000Z" },
+        afterBlocked,
+      ),
+    );
+    expect(updateItemSpy).toHaveBeenCalledTimes(1);
 
     const accepted = createWaiverContext(
       "1915(b)",
-      { ...pendingRai, statusChangedAt: "2026-09-03T20:35:00.000Z" },
-      document,
+      { ...pendingRai, statusChangedAt: "2026-09-03T21:15:00.000Z" },
+      afterBlocked,
     );
     await handleMspStatusUpdated(accepted);
-    const updates = updateItemSpy.mock.calls[0][3];
+    const updates = updateItemSpy.mock.calls[1][3];
     expect(updates).toMatchObject({ stateStatus: "RAI Issued", locked: false });
     expect(updates).not.toHaveProperty("raiWithdrawnDate");
     expect(
@@ -657,6 +780,38 @@ describe("handleMspStatusUpdated", () => {
       }),
     ).toContain(Action.RESPOND_TO_RAI);
   });
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "keeps a %s State response when a delayed RAI was issued before that response",
+    async (authority) => {
+      const document = {
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        raiRequestedDate: "2026-09-01T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        smartIssuedRai: { id: "first-rai", requestedDay: "2026-09-01" },
+      };
+      const statusChangedAt = "2026-09-04T20:00:00.000Z";
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending RAI",
+            statusChangedAt,
+            rai: {
+              formalRaiRequested: true,
+              raiRequestedDate: "2026-09-02",
+              raiRecords: [{ raiRecordId: "older-rai", raiSentDate: "2026-09-02" }],
+            },
+          },
+          document,
+        ),
+      );
+      expect(updateItemSpy.mock.calls[0][3]).toEqual({
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: statusChangedAt,
+      });
+    },
+  );
 
   it("does not regress a newer SMART status event", async () => {
     const newerTimestamp = "2026-09-04T20:26:46.223Z";
