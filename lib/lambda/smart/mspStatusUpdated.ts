@@ -122,16 +122,23 @@ const getWaiverRaiUpdates = (
   document: opensearch.main.Document,
   seatoolStatus: string,
 ): Record<string, unknown> => {
-  const requestedAt = normalizeOptionalRaiDate(event.rai?.raiRequestedDate);
+  const requestedDate = event.rai?.raiRequestedDate;
+  const requestedAt = normalizeOptionalRaiDate(requestedDate);
   if (!requestedAt) return {};
 
+  // Date-only values are normalized to Eastern midnight for storage.
+  const requestHasTime = requestedDate?.includes("T") === true;
+  const requestedTimestamp = Date.parse(requestedAt);
   const previousRequest = getTimestampInMilliseconds(document.raiRequestedDate);
   const requestedDay = formatDateToET(requestedAt, "yyyy-MM-dd", false);
   const previousDay =
     previousRequest === undefined
       ? undefined
       : formatDateToET(previousRequest, "yyyy-MM-dd", false);
-  if (previousDay && requestedDay < previousDay) return {};
+  const isEarlierRequest = requestHasTime
+    ? previousRequest !== undefined && requestedTimestamp < previousRequest
+    : previousDay !== undefined && requestedDay < previousDay;
+  if (isEarlierRequest) return {};
 
   // Match the issued date to a single RAI. The array can also contain draft
   // questions and earlier RAI cycles, so array order alone is insufficient.
@@ -153,8 +160,7 @@ const getWaiverRaiUpdates = (
   if (seatoolStatus !== SEATOOL_STATUS.PENDING_RAI) {
     // The State may have responded before the Pending RAI event arrived.
     // A later status can still bring the request metadata up to date.
-    const requestAdvanced =
-      previousRequest === undefined || Date.parse(requestedAt) > previousRequest;
+    const requestAdvanced = previousRequest === undefined || requestedTimestamp > previousRequest;
     const canUpdateRaiId =
       issuedRaiId &&
       issuedRaiId !== previousRaiId &&
@@ -177,9 +183,10 @@ const getWaiverRaiUpdates = (
   const lastResponse = getTimestampInMilliseconds(document.raiReceivedDate);
   if (lastResponse !== undefined) {
     const responseDay = formatDateToET(lastResponse, "yyyy-MM-dd", false);
-    if (requestedDay < responseDay || (requestedDay === responseDay && previousDay === undefined)) {
-      return {};
-    }
+    const requestPrecedesResponse = requestHasTime
+      ? requestedTimestamp <= lastResponse
+      : requestedDay < responseDay || (requestedDay === responseDay && previousDay === undefined);
+    if (requestPrecedesResponse) return {};
   }
 
   return {
@@ -214,11 +221,7 @@ const preservesWaiverStateAction = (
   if (receivedAt === undefined || (withdrawnAt !== undefined && receivedAt <= withdrawnAt)) {
     return false;
   }
-  if (
-    document.seatoolStatus === SEATOOL_STATUS.SUBMITTED &&
-    incomingTimestamp < receivedAt &&
-    !finalDispositionStatuses.includes(incomingStatus)
-  ) {
+  if (incomingTimestamp < receivedAt && !finalDispositionStatuses.includes(incomingStatus)) {
     return true;
   }
   return incomingStatus === SEATOOL_STATUS.PENDING_RAI && updates.raiReceivedDate !== null;

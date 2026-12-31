@@ -781,9 +781,14 @@ describe("handleMspStatusUpdated", () => {
     ).toContain(Action.RESPOND_TO_RAI);
   });
 
-  it.each(["1915(b)", "1915(c)"] as const)(
-    "keeps a %s State response when a delayed RAI was issued before that response",
-    async (authority) => {
+  it.each([
+    ["1915(b)", "2026-09-02"],
+    ["1915(c)", "2026-09-02"],
+    ["1915(b)", "2026-09-03T15:00:00.000Z"],
+    ["1915(c)", "2026-09-03T15:00:00.000Z"],
+  ] as const)(
+    "keeps a %s State response when a delayed RAI was issued before it at %s",
+    async (authority, raiRequestedDate) => {
       const document = {
         seatoolStatus: SEATOOL_STATUS.PENDING,
         raiRequestedDate: "2026-09-01T04:00:00.000Z",
@@ -799,8 +804,8 @@ describe("handleMspStatusUpdated", () => {
             statusChangedAt,
             rai: {
               formalRaiRequested: true,
-              raiRequestedDate: "2026-09-02",
-              raiRecords: [{ raiRecordId: "older-rai", raiSentDate: "2026-09-02" }],
+              raiRequestedDate,
+              raiRecords: [{ raiRecordId: "older-rai", raiSentDate: raiRequestedDate }],
             },
           },
           document,
@@ -810,6 +815,71 @@ describe("handleMspStatusUpdated", () => {
         smartStatus: "Pending RAI",
         smartStatusChangedAt: statusChangedAt,
       });
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "keeps a %s State response after SEA Tool has resumed review",
+    async (authority) => {
+      const requestedDay = "2026-09-03";
+      const document = {
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        raiRequestedDate: "2026-09-01T04:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        smartIssuedRai: { id: "first-rai", requestedDay: "2026-09-01" },
+      };
+      const statusChangedAt = "2026-09-03T17:00:00.000Z";
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending RAI",
+            statusChangedAt,
+            rai: {
+              formalRaiRequested: true,
+              raiRequestedDate: requestedDay,
+              raiRecords: [{ raiRecordId: "second-rai", raiSentDate: requestedDay }],
+            },
+          },
+          document,
+        ),
+      );
+      expect(updateItemSpy.mock.calls[0][3]).toEqual({
+        smartStatus: "Pending RAI",
+        smartStatusChangedAt: statusChangedAt,
+      });
+    },
+  );
+
+  it.each(["1915(b)", "1915(c)"] as const)(
+    "keeps the current %s RAI ID when Second Clock carries an earlier same-day timestamp",
+    async (authority) => {
+      const document = {
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        raiRequestedDate: "2026-09-03T17:00:00.000Z",
+        raiReceivedDate: "2026-09-03T18:00:00.000Z",
+        smartIssuedRai: { id: "current-rai", requestedDay: "2026-09-03" },
+      };
+      const olderRequest = "2026-09-03T09:00:00-04:00";
+      await handleMspStatusUpdated(
+        createWaiverContext(
+          authority,
+          {
+            status: "Pending - Second Clock",
+            rai: {
+              formalRaiRequested: true,
+              raiRequestedDate: olderRequest,
+              raiRecords: [{ raiRecordId: "older-rai", raiSentDate: olderRequest }],
+            },
+          },
+          document,
+        ),
+      );
+      const updates = updateItemSpy.mock.calls[0][3];
+      expect(updates).toMatchObject({ stateStatus: "Under Review", secondClock: true });
+      expect(updates).not.toHaveProperty("raiRequestedDate");
+      expect(updates).not.toHaveProperty("smartIssuedRai");
+      expect(updates).not.toHaveProperty("raiReceivedDate");
     },
   );
 
