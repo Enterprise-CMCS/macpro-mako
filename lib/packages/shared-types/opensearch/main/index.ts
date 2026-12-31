@@ -143,6 +143,7 @@ export type Document = AppkDocument &
     raiId?: string;
     raiName?: string;
     raiWithdrawnToggleDate?: string | number;
+    smartRaiWithdrawalToggle?: { enabled: boolean; changed: boolean };
     draft?: {
       savedAt: string;
       createdAt?: string;
