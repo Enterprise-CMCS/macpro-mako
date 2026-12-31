@@ -196,8 +196,10 @@ describe("process emails  Handler", () => {
       {
         authority: Authority.CHIP_SPA,
         event: uploadSubsequentDocuments,
-        id: WITHDRAW_RAI_ITEM_B,
+        id: WITHDRAW_RAI_ITEM_D,
         timestamp: 1732645041557,
+        submitterName: "State Submitter",
+        submitterEmail: "state@example.com",
       },
     ],
     [

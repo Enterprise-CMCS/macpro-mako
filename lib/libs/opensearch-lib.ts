@@ -5,7 +5,7 @@ import * as aws4 from "aws4";
 import { aws4Interceptor } from "aws4-axios";
 import axios from "axios";
 import type { OutgoingHttpHeaders } from "http";
-import { opensearch } from "shared-types";
+import { finalDispositionStatuses, opensearch } from "shared-types";
 import { Document as OSDocument, ItemResult } from "shared-types/opensearch/main";
 
 import { getDomainAndNamespace } from "./utils";
@@ -181,7 +181,30 @@ export async function createItem(
 
 export interface BulkUpdateOptions {
   throwOnBulkError?: boolean;
+  preserveSmartAssignments?: boolean;
 }
+
+const smartAssignmentFields = [
+  "leadAnalystName",
+  "leadAnalystEmail",
+  "leadAnalystOfficerId",
+  "reviewTeam",
+];
+
+// Check assignment ownership at write time, including after a roster clear.
+const mergeSeaToolRecord = `
+  boolean smartOwnsAssignments = ctx._source.smartAssignmentChangedAt != null;
+  for (def field : params.record.entrySet()) {
+    if (!smartOwnsAssignments || !params.assignmentFields.contains(field.getKey())) {
+      ctx._source[field.getKey()] = field.getValue();
+    }
+  }
+  if (smartOwnsAssignments && params.record.containsKey('initialIntakeNeeded')) {
+    def leadAnalystName = ctx._source.leadAnalystName;
+    ctx._source.initialIntakeNeeded = (leadAnalystName == null || leadAnalystName.length() == 0)
+      && !params.finalDispositionStatuses.contains(ctx._source.seatoolStatus);
+  }
+`;
 
 export const assertBulkUpdateSucceeded = (
   result: { errors?: boolean },
@@ -209,6 +232,22 @@ export async function bulkUpdateData(
   for (const doc of arrayOfDocuments) {
     if (doc.adminChangeType === "delete") {
       body.push({ delete: { _index: index, _id: doc.id } });
+    } else if (options.preserveSmartAssignments) {
+      body.push(
+        { update: { _index: index, _id: doc.id, retry_on_conflict: 3 } },
+        {
+          script: {
+            lang: "painless",
+            source: mergeSeaToolRecord,
+            params: {
+              record: doc,
+              assignmentFields: smartAssignmentFields,
+              finalDispositionStatuses,
+            },
+          },
+          upsert: doc,
+        },
+      );
     } else {
       body.push({ update: { _index: index, _id: doc.id } }, { doc: doc, doc_as_upsert: true });
     }

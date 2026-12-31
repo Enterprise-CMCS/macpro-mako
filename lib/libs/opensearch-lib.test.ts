@@ -4,6 +4,7 @@ import {
   OPENSEARCH_INDEX_NAMESPACE,
 } from "mocks";
 import { mockedServiceServer as mockedServer } from "mocks/server";
+import { finalDispositionStatuses, SEATOOL_STATUS } from "shared-types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -28,6 +29,7 @@ async function importWithMockedClient(mockedClient: {
   search?: ReturnType<typeof vi.fn>;
   create?: ReturnType<typeof vi.fn>;
   update?: ReturnType<typeof vi.fn>;
+  bulk?: ReturnType<typeof vi.fn>;
 }) {
   vi.doMock("@aws-sdk/credential-provider-node", () => ({
     defaultProvider: () => async () => ({
@@ -97,6 +99,55 @@ describe("opensearch-lib tests", () => {
   });
 
   describe("bulkUpdateData tests", () => {
+    it("preserves SMART contacts and derives intake from the merged record during a SEA Tool upsert", async () => {
+      const bulk = vi.fn().mockResolvedValue({ body: { errors: false } });
+      const module = await importWithMockedClient({ bulk });
+      const document = {
+        id: "MD-0123.R00.00",
+        leadAnalystName: undefined,
+        leadAnalystEmail: "cpoc@example.test",
+        leadAnalystOfficerId: 67890,
+        reviewTeam: [{ name: "SEA Tool SRT", email: "srt@example.test" }],
+        subject: "Updated title",
+        seatoolStatus: SEATOOL_STATUS.PENDING,
+        initialIntakeNeeded: true,
+      };
+
+      await module.bulkUpdateData(OPENSEARCH_DOMAIN, OPENSEARCH_INDEX, [document], {
+        preserveSmartAssignments: true,
+      });
+
+      expect(bulk).toHaveBeenCalledWith({
+        refresh: true,
+        body: [
+          { update: { _index: OPENSEARCH_INDEX, _id: document.id, retry_on_conflict: 3 } },
+          {
+            script: {
+              lang: "painless",
+              source: expect.stringContaining("ctx._source.smartAssignmentChangedAt != null"),
+              params: {
+                record: document,
+                assignmentFields: [
+                  "leadAnalystName",
+                  "leadAnalystEmail",
+                  "leadAnalystOfficerId",
+                  "reviewTeam",
+                ],
+                finalDispositionStatuses,
+              },
+            },
+            upsert: document,
+          },
+        ],
+      });
+      const { source } = bulk.mock.calls[0][0].body[1].script;
+      expect(source).toContain("def leadAnalystName = ctx._source.leadAnalystName");
+      expect(source).toContain("ctx._source.initialIntakeNeeded = (leadAnalystName == null");
+      expect(source).toContain(
+        "!params.finalDispositionStatuses.contains(ctx._source.seatoolStatus)",
+      );
+    });
+
     it("throws on bulk item errors when requested by a retryable consumer", () => {
       expect(() =>
         assertBulkUpdateSucceeded(
