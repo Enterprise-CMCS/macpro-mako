@@ -1,6 +1,7 @@
 import * as os from "libs/opensearch-lib";
 import { getDomainAndNamespace } from "libs/utils";
 import { finalDispositionStatuses, getStatus, opensearch, SEATOOL_STATUS } from "shared-types";
+import { formatDateToET } from "shared-utils";
 import { z } from "zod";
 
 import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
@@ -48,6 +49,23 @@ const smartStatusUpdatedBaseSchema = z
   })
   .passthrough();
 
+const waiverStatusUpdatedSchema = smartStatusUpdatedBaseSchema.extend({
+  authority: z.enum(["1915(b)", "1915(c)"]),
+  status: z.enum(SMART_STATUS_VALUES),
+  rai: smartRaiSchema
+    .extend({
+      raiRecords: z
+        .array(
+          z.object({
+            raiRecordId: z.string().trim().nullish(),
+            raiSentDate: smartRaiDate.nullish(),
+          }),
+        )
+        .nullish(),
+    })
+    .nullish(),
+});
+
 const smartStatusUpdatedSchema = z.discriminatedUnion("authority", [
   smartStatusUpdatedBaseSchema.extend({
     authority: z.literal("Medicaid SPA"),
@@ -57,9 +75,14 @@ const smartStatusUpdatedSchema = z.discriminatedUnion("authority", [
     authority: z.literal("CHIP SPA"),
     status: z.enum(CHIP_SMART_STATUS_VALUES),
   }),
+  waiverStatusUpdatedSchema,
 ]);
 
 type SmartStatusUpdatedEvent = z.infer<typeof smartStatusUpdatedSchema>;
+type WaiverStatusUpdatedEvent = z.infer<typeof waiverStatusUpdatedSchema>;
+
+const isWaiverStatusUpdate = (event: SmartStatusUpdatedEvent): event is WaiverStatusUpdatedEvent =>
+  event.authority === "1915(b)" || event.authority === "1915(c)";
 
 const hasOwn = (value: object, field: string): boolean =>
   Object.prototype.hasOwnProperty.call(value, field);
@@ -94,6 +117,116 @@ const getRaiUpdates = (
   return updates;
 };
 
+const getWaiverRaiUpdates = (
+  event: WaiverStatusUpdatedEvent,
+  document: opensearch.main.Document,
+  seatoolStatus: string,
+): Record<string, unknown> => {
+  const requestedDate = event.rai?.raiRequestedDate;
+  const requestedAt = normalizeOptionalRaiDate(requestedDate);
+  if (!requestedAt) return {};
+
+  // Date-only values are normalized to Eastern midnight for storage.
+  const requestHasTime = requestedDate?.includes("T") === true;
+  const requestedTimestamp = Date.parse(requestedAt);
+  const previousRequest = getTimestampInMilliseconds(document.raiRequestedDate);
+  const requestedDay = formatDateToET(requestedAt, "yyyy-MM-dd", false);
+  const previousDay =
+    previousRequest === undefined
+      ? undefined
+      : formatDateToET(previousRequest, "yyyy-MM-dd", false);
+  const isEarlierRequest = requestHasTime
+    ? previousRequest !== undefined && requestedTimestamp < previousRequest
+    : previousDay !== undefined && requestedDay < previousDay;
+  if (isEarlierRequest) return {};
+
+  // Match the issued date to a single RAI. The array can also contain draft
+  // questions and earlier RAI cycles, so array order alone is insufficient.
+  const matchingRaiIds = new Set<string>();
+  for (const record of event.rai?.raiRecords ?? []) {
+    const sentAt = normalizeOptionalRaiDate(record.raiSentDate);
+    if (
+      sentAt &&
+      record.raiRecordId &&
+      formatDateToET(sentAt, "yyyy-MM-dd", false) === requestedDay
+    ) {
+      matchingRaiIds.add(record.raiRecordId);
+    }
+  }
+  const issuedRaiId = matchingRaiIds.size === 1 ? [...matchingRaiIds][0] : undefined;
+  const previousRaiId =
+    document.smartIssuedRai?.requestedDay === previousDay ? document.smartIssuedRai?.id : undefined;
+  const smartIssuedRai = issuedRaiId ? { id: issuedRaiId, requestedDay } : null;
+  const requestAdvanced = previousRequest === undefined || requestedTimestamp > previousRequest;
+  if (seatoolStatus !== SEATOOL_STATUS.PENDING_RAI) {
+    // The State may have responded before the Pending RAI event arrived.
+    // A later status can still bring the request metadata up to date.
+    const canUpdateRaiId =
+      issuedRaiId &&
+      issuedRaiId !== previousRaiId &&
+      (!previousRaiId || event.status === "Pending - Second Clock");
+    return {
+      ...(requestAdvanced ? { raiRequestedDate: requestedAt } : {}),
+      ...(requestedDay !== previousDay || canUpdateRaiId ? { smartIssuedRai } : {}),
+    };
+  }
+
+  const requestChanged = requestHasTime ? requestAdvanced : requestedDay !== previousDay;
+  const isNewRai = issuedRaiId && previousRaiId ? issuedRaiId !== previousRaiId : requestChanged;
+  if (!isNewRai) {
+    return {
+      ...(requestedDay !== previousDay ? { raiRequestedDate: requestedAt } : {}),
+      ...(smartIssuedRai ? { smartIssuedRai } : {}),
+    };
+  }
+
+  const lastResponse = getTimestampInMilliseconds(document.raiReceivedDate);
+  if (lastResponse !== undefined) {
+    const responseDay = formatDateToET(lastResponse, "yyyy-MM-dd", false);
+    const requestPrecedesResponse = requestHasTime
+      ? requestedTimestamp <= lastResponse
+      : requestedDay < responseDay || (requestedDay === responseDay && previousDay === undefined);
+    if (requestPrecedesResponse) return {};
+  }
+
+  return {
+    raiRequestedDate: requestedAt,
+    raiReceivedDate: null,
+    raiWithdrawnDate: null,
+    raiWithdrawEnabled: false,
+    smartIssuedRai,
+  };
+};
+
+const preservesWaiverStateAction = (
+  document: opensearch.main.Document,
+  updates: Record<string, unknown>,
+  incomingTimestamp: number,
+): boolean => {
+  const incomingStatus = updates.seatoolStatus as string;
+  if (document.seatoolStatus === SEATOOL_STATUS.WITHDRAW_REQUESTED) {
+    return incomingStatus !== SEATOOL_STATUS.WITHDRAWN;
+  }
+  if (document.seatoolStatus === SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED) {
+    if (finalDispositionStatuses.includes(incomingStatus)) return false;
+    const withdrawalAt = getTimestampInMilliseconds(document.makoChangedDate);
+    return (
+      incomingStatus !== SEATOOL_STATUS.PENDING_RAI ||
+      (withdrawalAt !== undefined && incomingTimestamp <= withdrawalAt)
+    );
+  }
+
+  const receivedAt = getTimestampInMilliseconds(document.raiReceivedDate);
+  const withdrawnAt = getTimestampInMilliseconds(document.raiWithdrawnDate);
+  if (receivedAt === undefined || (withdrawnAt !== undefined && receivedAt <= withdrawnAt)) {
+    return false;
+  }
+  if (incomingTimestamp < receivedAt && !finalDispositionStatuses.includes(incomingStatus)) {
+    return true;
+  }
+  return incomingStatus === SEATOOL_STATUS.PENDING_RAI && updates.raiReceivedDate !== null;
+};
+
 const getSecondClock = (
   document: opensearch.main.Document,
   updates: Record<string, unknown>,
@@ -117,7 +250,9 @@ const buildStatusUpdates = (
   const statusChangedAt = new Date(event.statusChangedAt).toISOString();
   const normalizedStatusDate = normalizeSmartDate(event.statusDate);
   const { cmsStatus, stateStatus } = getStatus(seatoolStatus);
-  const raiUpdates = getRaiUpdates(event, seatoolStatus);
+  const raiUpdates = isWaiverStatusUpdate(event)
+    ? getWaiverRaiUpdates(event, document, seatoolStatus)
+    : getRaiUpdates(event, seatoolStatus);
   const isMedicaid = event.authority === "Medicaid SPA";
   const packageDetailUpdates = isMedicaid
     ? {
@@ -125,7 +260,9 @@ const buildStatusUpdates = (
         ...(hasOwn(event, "description") ? { description: event.description ?? null } : {}),
         ...getSmartTypeUpdates(event),
       }
-    : getSmartPackageDetailSnapshotUpdates(event, document);
+    : event.authority === "CHIP SPA"
+      ? getSmartPackageDetailSnapshotUpdates(event, document)
+      : {};
   const isFinalDisposition = finalDispositionStatuses.includes(seatoolStatus);
 
   return {
@@ -139,8 +276,7 @@ const buildStatusUpdates = (
     initialIntakeNeeded: seatoolStatus === SEATOOL_STATUS.SUBMITTED,
     locked: false,
     secondClock: getSecondClock(document, raiUpdates, statusMapping.secondClock),
-    // A SMART status change is not a new OneMAC State action. Preserve CHIP's
-    // Latest Package Activity while retaining Medicaid's existing behavior.
+    // Only the existing Medicaid SPA workflow advances Latest Package Activity.
     ...(isMedicaid
       ? { makoChangedDate: latestIsoDate(document.makoChangedDate, statusChangedAt) }
       : {}),
@@ -206,7 +342,7 @@ export const handleMspStatusUpdated = async (context: SmartOnemacEventContext): 
   if (!mapSmartStatus(event.status, event.authority)) {
     await reportSmartValidationFailure(
       context,
-      new Error(`Unsupported SMART status: ${event.status}`),
+      new Error(`Unsupported SMART status for ${event.authority}: ${event.status}`),
     );
     return;
   }
@@ -302,5 +438,28 @@ export const handleMspStatusUpdated = async (context: SmartOnemacEventContext): 
     return;
   }
 
-  await updatePackage(buildStatusUpdates(event, resolution.document));
+  const updates = buildStatusUpdates(event, resolution.document);
+  if (
+    isWaiverStatusUpdate(event) &&
+    preservesWaiverStateAction(resolution.document, updates, incomingTimestamp)
+  ) {
+    // Keep a missing ID for the recorded cycle. A blocked new RAI would clear
+    // the response date, so its ID must wait until that cycle can be applied.
+    const canBackfillRai =
+      !resolution.document.smartIssuedRai &&
+      updates.smartIssuedRai &&
+      updates.raiRequestedDate === undefined &&
+      updates.raiReceivedDate !== null;
+    const backfill = canBackfillRai
+      ? { ...identityBackfill, smartIssuedRai: updates.smartIssuedRai }
+      : identityBackfill;
+    await updatePackage({
+      ...backfill,
+      smartStatus: updates.smartStatus,
+      smartStatusChangedAt: updates.smartStatusChangedAt,
+    });
+    return;
+  }
+
+  await updatePackage(updates);
 };

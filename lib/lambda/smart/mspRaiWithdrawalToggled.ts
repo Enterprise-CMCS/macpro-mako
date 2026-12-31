@@ -1,7 +1,7 @@
 import * as os from "libs/opensearch-lib";
 import { getDomainAndNamespace } from "libs/utils";
-import { opensearch, SEATOOL_STATUS } from "shared-types";
-import { isHiddenSmartReservation } from "shared-utils";
+import { finalDispositionStatuses, opensearch, SEATOOL_STATUS } from "shared-types";
+import { formatDateToET, isHiddenSmartReservation } from "shared-utils";
 import { z } from "zod";
 
 import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
@@ -16,7 +16,7 @@ import {
 
 const smartRaiWithdrawalToggledSchema = z
   .object({
-    authority: z.enum(["Medicaid SPA", "CHIP SPA"]),
+    authority: z.enum(["Medicaid SPA", "CHIP SPA", "1915(b)"]),
     correlationId: z.string().trim(),
     createdAt: isoDateTime,
     createdByEmail: z.string().nullish(),
@@ -119,7 +119,7 @@ const getLatestToggleState = (
   const mainTimestamp = getTimestampInMilliseconds(mainDocument.raiWithdrawnToggleDate);
   if (mainTimestamp !== undefined) {
     mainState = {
-      enabled: mainDocument.raiWithdrawEnabled,
+      enabled: mainDocument.smartRaiWithdrawalToggle?.enabled ?? mainDocument.raiWithdrawEnabled,
       raiId: mainDocument.raiId,
       timestamp: mainTimestamp,
     };
@@ -269,22 +269,24 @@ export const handleMspRaiWithdrawalToggled = async (
 
   const toggleDate = new Date(event.raiWithdrawnToggleDate ?? event.createdAt).toISOString();
   const timestamp = Date.parse(toggleDate);
-  const latestState = getLatestToggleState(context, resolvedPackage.document);
+  const document = resolvedPackage.document;
+  const isWaiver = event.authority === "1915(b)";
+  const latestState = getLatestToggleState(context, document);
   if (latestState instanceof Error) {
     await reportValidationFailure(context, latestState);
     return;
   }
 
   const alreadyApplied =
-    getTimestampInMilliseconds(resolvedPackage.document.raiWithdrawnToggleDate) === timestamp &&
-    resolvedPackage.document.raiId === event.raiId;
+    getTimestampInMilliseconds(document.raiWithdrawnToggleDate) === timestamp &&
+    document.raiId === event.raiId;
   // A main write can succeed before its admin write fails. If a State action
   // then resets the flag, its activity proves why the main value differs from
   // this retry even while the original toggle activity is still missing.
   const resetAfterPartialWrite =
     alreadyApplied &&
     !latestState?.fromChangelog &&
-    resolvedPackage.document.raiWithdrawEnabled === false &&
+    document.raiWithdrawEnabled === false &&
     getSearchHits<opensearch.changelog.Document>(context.existence.changelogById).some(
       ({ _source }) =>
         (_source.event === "respond-to-rai" || _source.event === "withdraw-rai") &&
@@ -307,21 +309,34 @@ export const handleMspRaiWithdrawalToggled = async (
   }
 
   const packageId = event.id.toUpperCase();
-  const latestStateActionTimestamp = getLatestRaiStateActionTimestamp(
-    context,
-    resolvedPackage.document,
-  );
+  const latestStateActionTimestamp = getLatestRaiStateActionTimestamp(context, document);
   // SMART commonly emits whole-second timestamps. Preserve same-second flows
   // when their order cannot be established; use milliseconds when supplied.
   const toggleTimestampUpperBound = timestamp % 1000 === 0 ? timestamp + 999 : timestamp;
   const supersededByStateAction =
     latestStateActionTimestamp !== undefined &&
     latestStateActionTimestamp > toggleTimestampUpperBound;
+  const requestedAt = getTimestampInMilliseconds(document.raiRequestedDate);
+  const issuedRai = document.smartIssuedRai;
+  const supersededByWaiverRai =
+    isWaiver &&
+    requestedAt !== undefined &&
+    (requestedAt > toggleTimestampUpperBound ||
+      (issuedRai?.requestedDay === formatDateToET(requestedAt, "yyyy-MM-dd", false) &&
+        issuedRai.id !== event.raiId));
+  const waiverCannotToggle =
+    isWaiver &&
+    (document.actionType === "Extend" ||
+      document.seatoolStatus === SEATOOL_STATUS.WITHDRAW_REQUESTED ||
+      document.seatoolStatus === SEATOOL_STATUS.RAI_RESPONSE_WITHDRAW_REQUESTED ||
+      finalDispositionStatuses.includes(document.seatoolStatus));
   const isStaleEvent =
-    (latestState !== undefined && latestState.timestamp > timestamp) || supersededByStateAction;
+    (latestState !== undefined && latestState.timestamp > timestamp) ||
+    supersededByStateAction ||
+    supersededByWaiverRai;
   const identityBackfill = {
     ...(resolvedPackage.shouldBackfillSpaWaiverId ? { spaWaiverId: event.spaWaiverId } : {}),
-    ...(!resolvedPackage.document.correlationId && event.correlationId
+    ...(!document.correlationId && event.correlationId
       ? { correlationId: event.correlationId }
       : {}),
   };
@@ -342,21 +357,32 @@ export const handleMspRaiWithdrawalToggled = async (
   };
   // A later OneMAC response/withdrawal resets the flag but retains this marker.
   // Replaying the original toggle may repair its history, never undo that reset.
-  if (!isStaleEvent && !alreadyApplied) {
+  let recordWaiverChange = alreadyApplied && document.smartRaiWithdrawalToggle?.changed === true;
+  if (!isStaleEvent && !waiverCannotToggle && !alreadyApplied) {
+    const changed = Boolean(document.raiWithdrawEnabled) !== event.raiWithdrawnToggle;
+    recordWaiverChange = changed;
     const mainUpdates: Record<string, unknown> = {
       raiWithdrawEnabled: event.raiWithdrawnToggle,
       raiId: event.raiId,
       raiName: event.raiName,
       raiWithdrawnToggleDate: toggleDate,
-      makoChangedDate: latestIsoDate(resolvedPackage.document.makoChangedDate, toggleDate),
+      ...(!isWaiver || changed
+        ? { makoChangedDate: latestIsoDate(document.makoChangedDate, toggleDate) }
+        : {}),
+      // Retain the request for ordering and retries, even if the switch did not change.
+      ...(isWaiver
+        ? { smartRaiWithdrawalToggle: { enabled: event.raiWithdrawnToggle, changed } }
+        : {}),
       ...identityBackfill,
     };
     await updatePackage(mainUpdates);
   } else {
-    if (isStaleEvent)
+    if (isStaleEvent || waiverCannotToggle)
       console.info(
         JSON.stringify({
-          message: "Skipping stale SMART RAI withdrawal toggle state update",
+          message: waiverCannotToggle
+            ? "Skipping SMART RAI withdrawal toggle for an ineligible waiver"
+            : "Skipping stale SMART RAI withdrawal toggle state update",
           packageId,
           raiId: event.raiId,
           eventTimestamp: timestamp,
@@ -365,6 +391,7 @@ export const handleMspRaiWithdrawalToggled = async (
             latestStateActionTimestamp ?? timestamp,
           ),
           supersededByStateAction,
+          supersededByWaiverRai,
         }),
       );
 
@@ -375,5 +402,7 @@ export const handleMspRaiWithdrawalToggled = async (
 
   // Use a deterministic document ID so a Kafka retry repairs a partial write
   // without duplicating the administrative event.
-  await persistToggleActivity(event, packageId, timestamp, toggleDate);
+  if (!isWaiver || recordWaiverChange) {
+    await persistToggleActivity(event, packageId, timestamp, toggleDate);
+  }
 };

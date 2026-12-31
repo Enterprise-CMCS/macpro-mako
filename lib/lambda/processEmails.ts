@@ -8,6 +8,7 @@ import { EMAIL_CONFIG, getCpocEmail, getSrtEmails } from "libs/email/content/ema
 import * as os from "libs/opensearch-lib";
 import { getOsNamespace } from "libs/utils";
 import {
+  Authority,
   EmailAddresses,
   Events,
   KafkaEvent,
@@ -15,7 +16,13 @@ import {
   opensearch,
   SEATOOL_STATUS,
 } from "shared-types";
-import { decodeBase64WithUtf8, formatActionType, getSecret, isWithinDays } from "shared-utils";
+import {
+  decodeBase64WithUtf8,
+  formatActionType,
+  getSecret,
+  isWithinDays,
+  normalizeEmail,
+} from "shared-utils";
 import { retry } from "shared-utils/retry";
 
 import { sendUserRoleEmails } from "./processUserRoleEmails";
@@ -300,6 +307,8 @@ export async function processAndSendEmails(
 
   const cpocEmail = [...getCpocEmail(item)];
   const srtEmails = [...getSrtEmails(item)];
+  const authority = item._source.authority;
+  const isWaiver = authority === Authority["1915b"] || authority === Authority["1915c"];
 
   const emails: EmailAddresses = JSON.parse(sec);
 
@@ -332,11 +341,13 @@ export async function processAndSendEmails(
     try {
       const filledTemplate = await template(templateVariables);
       validateEmailTemplate(filledTemplate);
+      if (isWaiver && filledTemplate.to.length === 0 && !filledTemplate.cc?.length) continue;
       const params = createEmailParams(
         filledTemplate,
         emails.sourceEmail,
         config.applicationEndpointUrl,
         config.isDev,
+        isWaiver,
       );
 
       const result = await sendEmail(params, config.region);
@@ -356,7 +367,7 @@ export async function processAndSendEmails(
   console.log(`Email sending complete. Success: ${successCount}, Failures: ${failureCount}`);
 
   // If all emails failed, throw an error to trigger retry/DLQ logic
-  if (failureCount === templates.length) {
+  if (failureCount > 0 && failureCount === results.length) {
     throw new Error(`All ${failureCount} email(s) failed to send`);
   }
 
@@ -368,13 +379,24 @@ export function createEmailParams(
   sourceEmail: string,
   baseUrl: string,
   isDev: boolean,
+  deduplicateRecipients = false,
 ): SendEmailCommandInput {
+  const ccAddresses = isDev
+    ? [...(filledTemplate.cc || []), `State Submitter <${EMAIL_CONFIG.DEV_EMAIL}>`]
+    : filledTemplate.cc;
+  const seenAddresses = new Set<string>();
+  const firstOccurrence = (recipient: string): boolean => {
+    const address = normalizeEmail(recipient.match(/<([^<>]+)>\s*$/)?.[1] ?? recipient);
+    if (seenAddresses.has(address)) return false;
+    seenAddresses.add(address);
+    return true;
+  };
   const params: SendEmailCommandInput = {
     Destination: {
-      ToAddresses: filledTemplate.to,
-      CcAddresses: isDev
-        ? [...(filledTemplate.cc || []), `State Submitter <${EMAIL_CONFIG.DEV_EMAIL}>`]
-        : filledTemplate.cc,
+      ToAddresses: deduplicateRecipients
+        ? filledTemplate.to.filter(firstOccurrence)
+        : filledTemplate.to,
+      CcAddresses: deduplicateRecipients ? ccAddresses?.filter(firstOccurrence) : ccAddresses,
     },
     Message: {
       Body: {

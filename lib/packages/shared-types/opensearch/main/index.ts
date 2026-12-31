@@ -110,6 +110,7 @@ export type Document = AppkDocument &
     smartRecordType?: SmartRecordType;
     smartStatus?: string;
     smartStatusChangedAt?: string | number;
+    smartIssuedRai?: { id: string; requestedDay: string } | null;
     smartAdministrativeChangedAt?: string | number;
     smartAdministrativePreviousId?: string;
     smartPackageDetailsChangedAt?: string | number;
@@ -142,6 +143,7 @@ export type Document = AppkDocument &
     raiId?: string;
     raiName?: string;
     raiWithdrawnToggleDate?: string | number;
+    smartRaiWithdrawalToggle?: { enabled: boolean; changed: boolean };
     draft?: {
       savedAt: string;
       createdAt?: string;

@@ -1,10 +1,13 @@
 import * as os from "libs/opensearch-lib";
 import * as sink from "libs/sink-lib";
-import { opensearch, SEATOOL_STATUS, SMART_RECORD_TYPE } from "shared-types";
+import { TEST_REVIEWER_USER, TEST_STATE_SUBMITTER_USER } from "mocks";
+import { Action, opensearch, SEATOOL_STATUS, SMART_RECORD_TYPE } from "shared-types";
+import { getAvailableActions } from "shared-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SmartOnemacEventContext } from "./evaluateSmartPackageExistence";
 import { handleMspRaiWithdrawalToggled } from "./mspRaiWithdrawalToggled";
+import { handleMspStatusUpdated } from "./mspStatusUpdated";
 import { SmartOnemacEvent } from "./parseSmartOnemacEvent";
 import * as publishSmartIngestErrorModule from "./publishSmartIngestError";
 
@@ -57,7 +60,7 @@ const basePackageById = (
 ): Awaited<ReturnType<typeof os.getItem>> =>
   ({
     found: true,
-    _id: PACKAGE_ID,
+    _id: overrides.id ?? PACKAGE_ID,
     _source: { ...packageDocument, ...overrides },
   }) as Awaited<ReturnType<typeof os.getItem>>;
 
@@ -67,7 +70,7 @@ const basePackageSearch = (
 ): Awaited<ReturnType<typeof os.search>> =>
   ({
     hits: {
-      hits: [{ _id: PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
+      hits: [{ _id: overrides.id ?? PACKAGE_ID, _source: { ...packageDocument, ...overrides } }],
     },
   }) as Awaited<ReturnType<typeof os.search>>;
 
@@ -903,3 +906,270 @@ describe.each(["Medicaid SPA", "CHIP SPA"] as const)(
   "handleMspRaiWithdrawalToggled for %s",
   testToggleAuthority,
 );
+
+describe("SMART waiver RAI withdrawal toggle", () => {
+  const id = "AL-1234.R01.01";
+  const authority = "1915(b)";
+  let document: opensearch.main.Document;
+  let history: Map<string, Record<string, unknown>>;
+
+  const context = (overrides: Partial<SmartOnemacEvent> = {}): SmartOnemacEventContext => ({
+    event: { ...baseEvent, id, authority, raiName: `${id}-RAI`, ...overrides },
+    existence: {
+      mainById: basePackageById(document),
+      mainBySpaWaiverId: basePackageSearch(document),
+      changelogById: {
+        hits: { hits: Array.from(history, ([_id, _source]) => ({ _id, _source })) },
+      },
+    },
+    topicPartition: TOPIC_PARTITION,
+    kafkaKey: id,
+  });
+  const toggle = (enabled: boolean, timestamp = TOGGLE_DATE) =>
+    handleMspRaiWithdrawalToggled(
+      context({
+        raiWithdrawnToggle: enabled,
+        createdAt: timestamp,
+        raiWithdrawnToggleDate: timestamp,
+      }),
+    );
+  const status = (value: string, timestamp: string) =>
+    handleMspStatusUpdated(
+      context({
+        operationType: "MSP_STATUS_UPDATED",
+        status: value,
+        createdAt: timestamp,
+        statusChangedAt: timestamp,
+        statusDate: timestamp.slice(0, 10),
+        rai: { formalRaiRequested: true, raiRequestedDate: "2026-07-01" },
+      }),
+    );
+  const stateActions = () => getAvailableActions(TEST_STATE_SUBMITTER_USER, document);
+
+  beforeEach(() => {
+    vi.stubEnv("osDomain", "https://search.example.test");
+    vi.stubEnv("indexNamespace", "test-");
+    document = {
+      ...packageDocument,
+      id,
+      authority,
+      actionType: "Amend",
+      makoChangedDate: "2026-08-01T12:00:00.000Z",
+      smartIssuedRai: { id: RAI_ID, requestedDay: "2026-07-01" },
+    };
+    history = new Map();
+    updateItemSpy.mockImplementation(async (_domain, _index, packageId, updates) => {
+      expect(packageId).toBe(id);
+      document = { ...document, ...updates };
+    });
+    bulkUpdateDataSpy.mockImplementation(async (_domain, _index, entries) => {
+      for (const entry of entries) history.set(entry.id, entry);
+    });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it.each(["before", "after"])(
+    "honors a toggle arriving %s review resumes, and requires a new enable after resubmission",
+    async (order) => {
+      document = { ...document, seatoolStatus: SEATOOL_STATUS.SUBMITTED, locked: true };
+      if (order === "before") await toggle(true);
+      await status("Pending - Second Clock", "2026-08-17T16:10:00.000Z");
+      if (order === "after") await toggle(true);
+
+      expect(document).toMatchObject({
+        stateStatus: "Under Review",
+        raiReceivedDate: packageDocument.raiReceivedDate,
+        raiWithdrawEnabled: true,
+        secondClock: true,
+        makoChangedDate: TOGGLE_DATE,
+      });
+      expect(stateActions()).toContain(Action.WITHDRAW_RAI);
+      expect(getAvailableActions(TEST_REVIEWER_USER, document)).not.toContain(Action.WITHDRAW_RAI);
+
+      await toggle(true, "2026-08-17T16:11:47.000Z");
+      expect(history.size).toBe(1);
+      expect(document.makoChangedDate).toBe(TOGGLE_DATE);
+
+      await toggle(false, "2026-08-17T16:12:00.000Z");
+      expect(document.raiReceivedDate).toBe(packageDocument.raiReceivedDate);
+      expect(document.stateStatus).toBe("Under Review");
+      expect(stateActions()).not.toContain(Action.WITHDRAW_RAI);
+      expect(stateActions()).not.toContain(Action.RESPOND_TO_RAI);
+
+      const reenabledAt = "2026-08-17T16:13:00.000Z";
+      await toggle(true, reenabledAt);
+      const stateAction = {
+        id,
+        authority,
+        origin: "mako",
+        submitterName: "State User",
+        submitterEmail: "state@example.com",
+        additionalInformation: "State action",
+      };
+      const withdrawnAt = "2026-08-17T16:14:00.000Z";
+      document = {
+        ...document,
+        ...opensearch.main.transforms["withdraw-rai"].transform().parse({
+          ...stateAction,
+          timestamp: Date.parse(withdrawnAt),
+          attachments: { supportingDocumentation: {} },
+        }),
+      } as opensearch.main.Document;
+      await toggle(true, reenabledAt);
+      expect(document.raiWithdrawEnabled).toBe(false);
+      expect(document.stateStatus).toBe("Formal RAI Response - Withdrawal Requested");
+
+      await status("Pending RAI", "2026-08-17T16:15:00.000Z");
+      expect(stateActions()).toContain(Action.RESPOND_TO_RAI);
+      const resubmittedAt = "2026-08-17T16:16:00.000Z";
+      document = {
+        ...document,
+        ...opensearch.main.transforms["respond-to-rai"].transform().parse({
+          ...stateAction,
+          timestamp: Date.parse(resubmittedAt),
+          attachments: {
+            raiResponseLetterWaiver: {
+              files: [
+                {
+                  filename: "response.pdf",
+                  title: "RAI response",
+                  bucket: "test-bucket",
+                  key: "response.pdf",
+                  uploadDate: Date.parse(resubmittedAt),
+                },
+              ],
+            },
+            other: {},
+          },
+        }),
+      } as opensearch.main.Document;
+      await status("Pending - Second Clock", "2026-08-17T16:17:00.000Z");
+      await toggle(true, "2026-08-17T16:15:30.000Z");
+      expect(stateActions()).not.toContain(Action.WITHDRAW_RAI);
+
+      await toggle(true, "2026-08-17T16:18:00.000Z");
+      expect(document.raiReceivedDate).toBe(resubmittedAt);
+      expect(stateActions()).toContain(Action.WITHDRAW_RAI);
+      expect(history.size).toBe(4);
+      for (const entry of history.values()) {
+        expect(entry).toMatchObject({ event: "toggle-withdraw-rai", isAdminChange: true });
+      }
+      expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("remembers a no-op disable for ordering without adding activity", async () => {
+    const latestActivity = document.makoChangedDate;
+    const disabledAt = "2026-08-17T16:12:00.000Z";
+    await toggle(false, disabledAt);
+    await toggle(false, disabledAt);
+    await toggle(true);
+
+    expect(document).toMatchObject({
+      raiWithdrawEnabled: false,
+      raiWithdrawnToggleDate: disabledAt,
+    });
+    expect(document.makoChangedDate).toBe(latestActivity);
+    expect(updateItemSpy).toHaveBeenCalledOnce();
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+  });
+
+  it("ignores a toggle for the preceding RAI even when its toggle timestamp is newer", async () => {
+    document.smartIssuedRai = { id: "current-rai", requestedDay: "2026-07-01" };
+    await toggle(true);
+
+    expect(document.raiWithdrawEnabled).toBe(false);
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+  });
+
+  it("accepts withdrawal for a second same-day RAI identified by a Second Clock update", async () => {
+    const requestedDay = "2026-07-01";
+    const respondedAt = "2026-07-01T17:00:00.000Z";
+    document = {
+      ...document,
+      seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+      raiRequestedDate: "2026-07-01T04:00:00.000Z",
+      raiReceivedDate: respondedAt,
+      makoChangedDate: respondedAt,
+      smartIssuedRai: { id: "previous-rai", requestedDay },
+    };
+
+    const statusChangedAt = "2026-07-01T17:01:00.000Z";
+    await handleMspStatusUpdated(
+      context({
+        operationType: "MSP_STATUS_UPDATED",
+        status: "Pending - Second Clock",
+        createdAt: statusChangedAt,
+        statusChangedAt,
+        statusDate: requestedDay,
+        rai: {
+          formalRaiRequested: true,
+          raiRequestedDate: requestedDay,
+          raiRecords: [{ raiRecordId: RAI_ID, raiSentDate: requestedDay }],
+        },
+      }),
+    );
+    await toggle(true, "2026-07-01T17:02:00.000Z");
+
+    expect(document).toMatchObject({
+      smartIssuedRai: { id: RAI_ID, requestedDay },
+      raiReceivedDate: respondedAt,
+      raiWithdrawEnabled: true,
+    });
+    expect(stateActions()).toContain(Action.WITHDRAW_RAI);
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { actionType: "Extend", seatoolStatus: SEATOOL_STATUS.PENDING },
+    { actionType: "Amend", seatoolStatus: SEATOOL_STATUS.APPROVED },
+  ] as const)(
+    "keeps the $actionType waiver with status $seatoolStatus out of withdrawal",
+    async (fields) => {
+      document = { ...document, ...fields };
+      await toggle(true);
+
+      expect(stateActions()).not.toContain(Action.WITHDRAW_RAI);
+      expect(updateItemSpy).not.toHaveBeenCalled();
+      expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("repairs missing history on replay after a later State action resets the flag", async () => {
+    const outage = new Error("OpenSearch changelog unavailable");
+    bulkUpdateDataSpy.mockRejectedValueOnce(outage);
+    await expect(toggle(true)).rejects.toThrow(outage);
+    document = {
+      ...document,
+      raiWithdrawEnabled: false,
+      raiReceivedDate: "2026-08-17T16:13:00.000Z",
+    };
+    await toggle(true);
+
+    expect(document.raiWithdrawEnabled).toBe(false);
+    expect(updateItemSpy).toHaveBeenCalledOnce();
+    expect(history.size).toBe(1);
+    expect(
+      history.get(`${id}-smart-rai-toggle-${RAI_ID}-${TOGGLE_TIMESTAMP}-enabled`),
+    ).toMatchObject({
+      isAdminChange: true,
+      raiWithdrawEnabled: true,
+    });
+  });
+
+  it("rejects the SMART toggle for 1915(c)", async () => {
+    document.authority = "1915(c)";
+    await handleMspRaiWithdrawalToggled(context({ authority: "1915(c)" }));
+
+    expect(publishSmartIngestErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: "VALIDATION" }),
+    );
+    expect(updateItemSpy).not.toHaveBeenCalled();
+    expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
+  });
+});
