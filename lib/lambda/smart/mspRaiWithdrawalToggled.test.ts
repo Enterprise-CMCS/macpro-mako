@@ -1087,6 +1087,44 @@ describe("SMART waiver RAI withdrawal toggle", () => {
     expect(bulkUpdateDataSpy).not.toHaveBeenCalled();
   });
 
+  it("accepts withdrawal for a second same-day RAI identified by a Second Clock update", async () => {
+    const requestedDay = "2026-07-01";
+    const respondedAt = "2026-07-01T17:00:00.000Z";
+    document = {
+      ...document,
+      seatoolStatus: SEATOOL_STATUS.SUBMITTED,
+      raiRequestedDate: "2026-07-01T04:00:00.000Z",
+      raiReceivedDate: respondedAt,
+      makoChangedDate: respondedAt,
+      smartIssuedRai: { id: "previous-rai", requestedDay },
+    };
+
+    const statusChangedAt = "2026-07-01T17:01:00.000Z";
+    await handleMspStatusUpdated(
+      context({
+        operationType: "MSP_STATUS_UPDATED",
+        status: "Pending - Second Clock",
+        createdAt: statusChangedAt,
+        statusChangedAt,
+        statusDate: requestedDay,
+        rai: {
+          formalRaiRequested: true,
+          raiRequestedDate: requestedDay,
+          raiRecords: [{ raiRecordId: RAI_ID, raiSentDate: requestedDay }],
+        },
+      }),
+    );
+    await toggle(true, "2026-07-01T17:02:00.000Z");
+
+    expect(document).toMatchObject({
+      smartIssuedRai: { id: RAI_ID, requestedDay },
+      raiReceivedDate: respondedAt,
+      raiWithdrawEnabled: true,
+    });
+    expect(stateActions()).toContain(Action.WITHDRAW_RAI);
+    expect(publishSmartIngestErrorSpy).not.toHaveBeenCalled();
+  });
+
   it.each([
     { actionType: "Extend", seatoolStatus: SEATOOL_STATUS.PENDING },
     { actionType: "Amend", seatoolStatus: SEATOOL_STATUS.APPROVED },
